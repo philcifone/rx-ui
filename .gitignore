@@ -1,0 +1,6 @@
+# Dependencies (installed by `npm ci` for the gate)
+/node_modules/
+
+# Editor leftovers
+*.swp
+*~
