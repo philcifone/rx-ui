@@ -19,12 +19,22 @@ piece into its own store and components.
 At a release, an app pins a tag, as it pins the shared Rust crates:
 
 ```json
-"rx-ui": "github:philcifone/rx-ui#v0.1.0"
+"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.0.tar.gz"
 ```
 
-(`npm install -D github:philcifone/rx-ui#v0.1.0` writes it.) The lockfile
-records the commit as `git+ssh`; for this public repo npm falls back to
-HTTPS, so CI and package builds need no keys.
+(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.0.tar.gz`
+writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.0`: npm 12
+refuses git dependencies (`EALLOWGIT`), and npm records one as `git+ssh`,
+which CI cannot fetch. The tarball holds the same source, and the
+lockfile checks it by its integrity hash. npm 12 fetches a URL
+dependency only when the project opts in, so the app's `.npmrc` (beside
+its `package.json`) says:
+
+```ini
+allow-remote=root
+```
+
+`root` allows it for the app's own dependencies only.
 
 While a change to `rx-ui` is being made alongside an app, the app's
 branch names the working copy instead, and npm links it:
