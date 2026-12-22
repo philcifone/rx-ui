@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -9,6 +9,7 @@
     "url": "git+https://github.com/philcifone/rx-ui.git"
   },
   "exports": {
+    "./depth.css": "./src/depth.css",
     "./tiles": "./src/tiles.ts"
   },
   "files": [

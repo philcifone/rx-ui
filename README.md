@@ -8,6 +8,7 @@ a time as both apps need one. GPL-3.0-or-later.
 
 | Import | What |
 |---|---|
+| `rx-ui/depth.css` | The family's depth: raised surfaces, wells, domed keys and tabs. Import it after the app's own `app.css`, whose colors it reads; the app's differences go in a file after it. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
 
 ## How the apps use it
@@ -19,11 +20,11 @@ piece into its own store and components.
 At a release, an app pins a tag, as it pins the shared Rust crates:
 
 ```json
-"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.0.tar.gz"
+"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.1.tar.gz"
 ```
 
-(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.0.tar.gz`
-writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.0`: npm 12
+(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.1.tar.gz`
+writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.1`: npm 12
 refuses git dependencies (`EALLOWGIT`), and npm records one as `git+ssh`,
 which CI cannot fetch. The tarball holds the same source, and the
 lockfile checks it by its integrity hash. npm 12 fetches a URL
