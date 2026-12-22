@@ -3,6 +3,16 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.2.2 (2026-12-22)
+
+- `depth.css`: scrolling areas are wells. `.scroll-well` on the scroller
+  gives it a darker floor; `.lip` on a bar above it and `.lip-up` on one
+  below cast the shade over what scrolls; `.well-frame` on the box around
+  it, where there is no bar. Nothing changes until an app uses them.
+- `EditBar.svelte`: a shade cast up over the list and a lit edge in place
+  of its hairline, across the whole panel (it reads the panel's side
+  padding from `--pad`).
+
 ## 0.2.1 (2026-12-22)
 
 - `EditBar.svelte` fits a phone on touch: its icon keys start at 44 px wide

@@ -230,6 +230,54 @@ dialog {
     inset -5px -5px 10px -3px rgb(0 0 0 / calc(var(--photo-shade) * var(--photo-soft)));
 }
 
+/* A scrolling area: a well its content slides through, as deep as a
+   segmented control's track. .scroll-well is the scroller, and gives it the
+   floor. What frames it casts the shade, over the content, so it stays put
+   as that scrolls:
+     .lip         a bar above it (a window's head, a sticky header)
+     .lip-up      a bar below it (EditBar)
+     .well-frame  no bar of its own: the box around the scroller, both edges
+   A .lip or .lip-up must be positioned, and above the scroller; the shade
+   is its ::after, the frame's its ::before and ::after. */
+:root {
+  --lip-depth: 14px; /* how far the shade may reach */
+  --lip-ink: rgb(0 0 0 / calc(var(--well-shade) * var(--track-share)));
+  --lip-shade: inset 0 calc(var(--well-y) + 5px) calc(var(--well-blur) + 3px) -5px var(--lip-ink);
+  --lip-shade-up: inset 0 calc((var(--well-y) + 5px) * -1) calc(var(--well-blur) + 3px) -5px var(--lip-ink);
+}
+.scroll-well {
+  --under: color-mix(in srgb, var(--track) var(--track-ink), var(--bg));
+  background: var(--under);
+}
+.lip::after,
+.lip-up::after,
+.well-frame::before,
+.well-frame::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: var(--lip-depth);
+  pointer-events: none;
+}
+.lip::after {
+  top: 100%;
+  box-shadow: var(--lip-shade);
+}
+.lip-up::after {
+  bottom: 100%;
+  box-shadow: var(--lip-shade-up);
+}
+.well-frame::before {
+  top: 0;
+  box-shadow: var(--lip-shade);
+}
+.well-frame::after {
+  bottom: 0;
+  box-shadow: var(--lip-shade-up);
+}
+
 /* Text fields: a shallow well, its floor the tracks'. */
 :root {
   --field:
