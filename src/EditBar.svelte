@@ -73,8 +73,10 @@
     tip,
   }: Props = $props();
 
-  // The widest it gets, icons and "Smushing…" included, is 410 px; without
-  // the icons, 330.
+  // With a mouse, whose icon keys are 34 px wide, the widest it gets, icons
+  // and "Smushing…" included, is 410 px; without the icons, 330. On touch
+  // they are 44 px, 30 more in all, which they give back where there is no
+  // room (the styles, below), so the same two steps serve.
   let width = $state(Infinity);
   const snug = $derived(width < 412);
   const tight = $derived(width < 334);
@@ -237,6 +239,17 @@
   .tight :global(.done) {
     padding-left: 9px;
     padding-right: 9px;
+  }
+
+  /* On touch the apps hold every icon key to 44 px wide, which a phone has
+     no room for here. They start at that and give way only as far as the
+     bar needs, never under a mouse's 34; their height stays 44. (.bar and
+     button make this outrank the apps' own button.icon.) */
+  @media (pointer: coarse) {
+    .bar button.icon {
+      flex: 0 1 var(--touch, 44px);
+      min-width: 34px;
+    }
   }
 
   .scrim {
