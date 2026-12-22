@@ -3,6 +3,12 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.2.1 (2026-12-22)
+
+- `EditBar.svelte` fits a phone on touch: its icon keys start at 44 px wide
+  and narrow only as far as the bar needs, never under 34. The apps' own
+  touch size had pushed Remove past the edge at 390 and 320 px.
+
 ## 0.2.0 (2026-12-22)
 
 The first Svelte components: editing a list of steps, the same in every app.

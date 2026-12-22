@@ -30,10 +30,10 @@ piece into its own store and components.
 At a release, an app pins a tag, as it pins the shared Rust crates:
 
 ```json
-"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.0.tar.gz"
+"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.1.tar.gz"
 ```
 
-(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.0.tar.gz`
+(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.1.tar.gz`
 writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.1`: npm 12
 refuses git dependencies (`EALLOWGIT`), and npm records one as `git+ssh`,
 which CI cannot fetch. The tarball holds the same source, and the
