@@ -3,6 +3,20 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.2.0 (2026-12-22)
+
+The first Svelte components: editing a list of steps, the same in every app.
+
+- `Toolbox.svelte`: a card's folded Toolbox; the line under its heading
+  stays put, and long headings wrap.
+- `EditBar.svelte`: the bar at the foot of the list (select all, Group,
+  Smush, Done, duplicate, remove). It fits any panel from 288 px: narrow,
+  Group and Smush drop their icons and keep their words.
+- `GroupPanel.svelte`: a group's tinted panel, header and foot.
+- `ShakeRow.svelte`, `DoneKey.svelte`: the Shake row, the green Done key.
+- `words`: the app's word for a step ("step", "jam"), singular and plural.
+- `svelte` and `@lucide/svelte` are peer dependencies.
+
 ## 0.1.1 (2026-12-22)
 
 - `rx-ui/depth.css`: the family's depth, from ScanRx 0.2.1 unchanged:

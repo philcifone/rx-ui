@@ -9,21 +9,31 @@ a time as both apps need one. GPL-3.0-or-later.
 | Import | What |
 |---|---|
 | `rx-ui/depth.css` | The family's depth: raised surfaces, wells, domed keys and tabs. Import it after the app's own `app.css`, whose colors it reads; the app's differences go in a file after it. |
+| `rx-ui/Toolbox.svelte` | A card's folded Toolbox: the heading, what it holds, the in-use dot. |
+| `rx-ui/EditBar.svelte` | The bar at the foot of the list being edited: select all, Group, Smush and its menu, Done, duplicate, remove. |
+| `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, Toolbox card and Ungroup. |
+| `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the green Done key. |
+| `rx-ui/words` | What the app calls a step (`{ one: 'jam', many: 'jams' }`), for the components' words. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
 
 ## How the apps use it
 
-It ships TypeScript source, not a build: each app's Vite compiles it as it
+The components know nothing of an app's store: state comes in as props and
+goes out as callbacks. They read the app's tokens (`--accent`, `--card`,
+`--hairline`...) and its global classes (`.button`, `.icon`, `.plain`,
+`.section-label`, `.serif`, `.dim`, `.switch`, `.visually-hidden`).
+
+It ships TypeScript and Svelte source, not a build: each app's Vite compiles it as it
 compiles its own code. Plain TypeScript where it can be; each app wires a
 piece into its own store and components.
 
 At a release, an app pins a tag, as it pins the shared Rust crates:
 
 ```json
-"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.1.tar.gz"
+"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.0.tar.gz"
 ```
 
-(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.1.1.tar.gz`
+(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.0.tar.gz`
 writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.1`: npm 12
 refuses git dependencies (`EALLOWGIT`), and npm records one as `git+ssh`,
 which CI cannot fetch. The tarball holds the same source, and the
@@ -44,13 +54,21 @@ branch names the working copy instead, and npm links it:
 "rx-ui": "file:../../rx-ui"
 ```
 
+A linked copy brings its own Svelte, whose types do not match the app's.
+To check an app against the components, install them as a release would
+be, without saving it:
+
+```bash
+npm pack --pack-destination /tmp ../../rx-ui && npm install --no-save /tmp/rx-ui-X.Y.Z.tgz
+```
+
 That branch merges only once `rx-ui` is tagged and the tag pinned.
 
 ## Developing
 
 ```bash
 npm ci
-just check    # types and tests
+just check    # types (svelte-check) and tests
 ```
 
 Release: update the CHANGELOG and `package.json`'s version, `just check`,
