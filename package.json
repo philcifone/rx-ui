@@ -9,6 +9,7 @@
     "url": "git+https://github.com/philcifone/rx-ui.git"
   },
   "exports": {
+    "./depth.css": "./src/depth.css",
     "./tiles": "./src/tiles.ts"
   },
   "files": [

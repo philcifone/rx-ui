@@ -8,6 +8,7 @@ a time as both apps need one. GPL-3.0-or-later.
 
 | Import | What |
 |---|---|
+| `rx-ui/depth.css` | The family's depth: raised surfaces, wells, domed keys and tabs. Import it after the app's own `app.css`, whose colors it reads; the app's differences go in a file after it. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
 
 ## How the apps use it
