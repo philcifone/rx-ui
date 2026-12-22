@@ -1,7 +1,7 @@
 {
   "name": "rx-ui",
-  "version": "0.1.1",
-  "description": "The web pieces shared by photoRx and glitchRx, as TypeScript source.",
+  "version": "0.2.0",
+  "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "repository": {
@@ -10,19 +10,32 @@
   },
   "exports": {
     "./depth.css": "./src/depth.css",
-    "./tiles": "./src/tiles.ts"
+    "./tiles": "./src/tiles.ts",
+    "./DoneKey.svelte": "./src/DoneKey.svelte",
+    "./EditBar.svelte": "./src/EditBar.svelte",
+    "./GroupPanel.svelte": "./src/GroupPanel.svelte",
+    "./ShakeRow.svelte": "./src/ShakeRow.svelte",
+    "./Toolbox.svelte": "./src/Toolbox.svelte",
+    "./words": "./src/words.ts"
   },
   "files": [
     "src",
     "!src/**/*.test.ts"
   ],
   "scripts": {
-    "check": "tsc --noEmit",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@lucide/svelte": "^1.77.0",
+    "svelte": "^5.59.1",
+    "svelte-check": "^4.7.8",
     "typescript": "~5.9",
     "vite": "8.3.8",
     "vitest": "5.1.1"
+  },
+  "peerDependencies": {
+    "@lucide/svelte": "^1.77.0",
+    "svelte": "^5.59.1"
   }
 }

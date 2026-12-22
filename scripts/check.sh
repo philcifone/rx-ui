@@ -27,5 +27,5 @@ step() {
 }
 
 [ -d node_modules ] || npm ci --silent
-step "tsc" npm run --silent check
+step "svelte-check" npm run --silent check
 step "unit tests" npm test --silent
