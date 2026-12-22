@@ -8,7 +8,7 @@ a time as both apps need one. GPL-3.0-or-later.
 
 | Import | What |
 |---|---|
-| `rx-ui/depth.css` | The family's depth: raised surfaces, wells, domed keys and tabs. Import it after the app's own `app.css`, whose colors it reads; the app's differences go in a file after it. |
+| `rx-ui/depth.css` | The family's depth: raised surfaces, wells, scrolling areas, domed keys and tabs. Import it after the app's own `app.css`, whose colors it reads; the app's differences go in a file after it. |
 | `rx-ui/Toolbox.svelte` | A card's folded Toolbox: the heading, what it holds, the in-use dot. |
 | `rx-ui/EditBar.svelte` | The bar at the foot of the list being edited: select all, Group, Smush and its menu, Done, duplicate, remove. |
 | `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, Toolbox card and Ungroup. |
@@ -30,10 +30,10 @@ piece into its own store and components.
 At a release, an app pins a tag, as it pins the shared Rust crates:
 
 ```json
-"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.1.tar.gz"
+"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.2.tar.gz"
 ```
 
-(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.1.tar.gz`
+(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.2.tar.gz`
 writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.1`: npm 12
 refuses git dependencies (`EALLOWGIT`), and npm records one as `git+ssh`,
 which CI cannot fetch. The tarball holds the same source, and the

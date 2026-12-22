@@ -90,7 +90,7 @@
   }
 </script>
 
-<div class={["bar", { snug, tight }]} role="toolbar" aria-label="Selected {noun.many}" bind:clientWidth={width}>
+<div class={["bar lip-up", { snug, tight }]} role="toolbar" aria-label="Selected {noun.many}" bind:clientWidth={width}>
   <button
     class="icon"
     {@attach tip}
@@ -182,9 +182,27 @@
     padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
     margin-top: auto;
     --under: var(--bg);
-    background: var(--bg);
-    border-top: var(--hairline);
     z-index: 2;
+  }
+
+  /* The bar's plate, and the shade it casts up over the list (depth.css's
+     .lip-up): both run past the bar to the panel's edges, through its
+     padding, --pad. Apart from the bar, whose own width is measured. */
+  .bar::before,
+  .bar::after {
+    left: calc(var(--pad, 0px) * -1);
+    right: calc(var(--pad, 0px) * -1);
+  }
+
+  .bar::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: -1;
+    background: var(--under);
+    /* Its lip, where the light catches it. */
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(var(--well-light) * var(--track-share)));
   }
 
   .grow {
