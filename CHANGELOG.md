@@ -3,6 +3,22 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.2.3 (2026-12-22)
+
+Three pieces photoRx, glitchRx and ScanRx each have a copy of. Nothing
+changes in an app that keeps its copies.
+
+- `depth.css` sinks dropdowns as it does text fields. **Replaces** the
+  `select` and `select:focus` rules in the app's `depth-*.css` (photoRx's
+  share theirs with its search and date fields: those stay).
+- `rx-ui/hold`: press and hold, and the held icon button's name.
+  **Replaces** the app's `hold.ts`; `.tip-bubble`'s style stays in the app.
+- `Handle.svelte` and `rx-ui/pane`: the grabber on a phone's bottom pane.
+  **Replaces** the `.handle` button and `grabDown`, `grabMove`, `grabUp` and
+  `tapHandle` in photoRx's `Editor.svelte` and in glitchRx's and ScanRx's
+  `App.svelte`. The app keeps its grid rows, and shows the handle on phones
+  only. ScanRx passes its own `shares` (30, 56, 100).
+
 ## 0.2.2 (2026-12-22)
 
 - `depth.css`: scrolling areas are wells. `.scroll-well` on the scroller

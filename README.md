@@ -13,6 +13,8 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/EditBar.svelte` | The bar at the foot of the list being edited: select all, Group, Smush and its menu, Done, duplicate, remove. |
 | `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, Toolbox card and Ungroup. |
 | `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the green Done key. |
+| `rx-ui/Handle.svelte`, `rx-ui/pane` | The grabber on a phone's bottom pane: drag or tap it between pulled up, resting and down; and the rules for where it settles. |
+| `rx-ui/hold` | Press and hold (`hold`), and an icon button's name shown while held (`tip`; the app styles `.tip-bubble`). |
 | `rx-ui/words` | What the app calls a step (`{ one: 'jam', many: 'jams' }`), for the components' words. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
 
@@ -30,10 +32,10 @@ piece into its own store and components.
 At a release, an app pins a tag, as it pins the shared Rust crates:
 
 ```json
-"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.2.tar.gz"
+"rx-ui": "https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.3.tar.gz"
 ```
 
-(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.2.tar.gz`
+(`npm install -D https://github.com/philcifone/rx-ui/archive/refs/tags/v0.2.3.tar.gz`
 writes it.) Pin the tarball, not `github:philcifone/rx-ui#v0.1.1`: npm 12
 refuses git dependencies (`EALLOWGIT`), and npm records one as `git+ssh`,
 which CI cannot fetch. The tarball holds the same source, and the
@@ -46,6 +48,14 @@ allow-remote=root
 ```
 
 `root` allows it for the app's own dependencies only.
+
+### Moving an app's pin
+
+A tag never changes, so nothing here reaches an app until its pin moves.
+When it does, read the CHANGELOG from the old version to the new one. Where
+an entry says **Replaces**, the app may still have its own copy of that
+piece: delete it and import the shared one, or a fix made here won't reach
+that app. Moving the pin alone is safe; the copies keep working.
 
 While a change to `rx-ui` is being made alongside an app, the app's
 branch names the working copy instead, and npm links it:
