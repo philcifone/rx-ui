@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -14,8 +14,11 @@
     "./DoneKey.svelte": "./src/DoneKey.svelte",
     "./EditBar.svelte": "./src/EditBar.svelte",
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
+    "./Handle.svelte": "./src/Handle.svelte",
     "./ShakeRow.svelte": "./src/ShakeRow.svelte",
     "./Toolbox.svelte": "./src/Toolbox.svelte",
+    "./hold": "./src/hold.ts",
+    "./pane": "./src/pane.ts",
     "./words": "./src/words.ts"
   },
   "files": [
