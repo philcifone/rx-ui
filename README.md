@@ -14,6 +14,11 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, Toolbox card and Ungroup. |
 | `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the green Done key. |
 | `rx-ui/Handle.svelte`, `rx-ui/pane` | The grabber on a phone's bottom pane: drag or tap it between pulled up, resting and down; and the rules for where it settles. |
+| `rx-ui/MaskScreen.svelte`, `rx-ui/MaskPainter.svelte`, `rx-ui/MaskSection.svelte` | Masks: the screen a mask is worked on, the tools on the photo, and the list in a step's Toolbox. All three take the app's store as `host` (`rx-ui/maskhost` says what it must have). |
+| `rx-ui/mask`, `rx-ui/shapes` | A mask's types, its list's rules, and the geometry of its handles. |
+| `rx-ui/maskdraw`, `rx-ui/maskview` | A mask drawn in the browser with the engine's own math, and kept part by part so a stroke redraws only what it touches. |
+| `rx-ui/MaskToggle.svelte`, `rx-ui/DualRange.svelte` | A mask's switch; the two-ended slider. |
+| `rx-ui/slider`, `rx-ui/scroll` | Slider scales; scrolling one box, not the page. |
 | `rx-ui/hold` | Press and hold (`hold`), and an icon button's name shown while held (`tip`; the app styles `.tip-bubble`). |
 | `rx-ui/words` | What the app calls a step (`{ one: 'jam', many: 'jams' }`), for the components' words. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
@@ -21,7 +26,8 @@ a time as both apps need one. GPL-3.0-or-later.
 ## How the apps use it
 
 The components know nothing of an app's store: state comes in as props and
-goes out as callbacks. They read the app's tokens (`--accent`, `--card`,
+goes out as callbacks. The mask tools share too much state for that, so they
+take one `host` with the members `rx-ui/maskhost` lists. They read the app's tokens (`--accent`, `--card`,
 `--hairline`...) and its global classes (`.button`, `.icon`, `.plain`,
 `.section-label`, `.serif`, `.dim`, `.switch`, `.visually-hidden`).
 
@@ -75,6 +81,10 @@ npm pack --pack-destination /tmp ../../rx-ui && npm install --no-save /tmp/rx-ui
 That branch merges only once `rx-ui` is tagged and the tag pinned.
 
 ## Developing
+
+`src/fixtures/masks.json` holds small masks with their exact values, written
+by `glitchrx-core`: `maskdraw.ts` must draw the same. When the engine's masks
+change, write it again there and bring the change to `maskdraw.ts`.
 
 ```bash
 npm ci
