@@ -5,7 +5,7 @@
   // part, and a hold (or a shift-click) selects several.
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { hold } from './hold';
-  import { MODE_SIGN, SHAPE_LABEL, opDetail, opFeather, opOpacity, percent, type Mask, type MaskOp } from './mask';
+  import { KIND_SIGN, SHAPE_LABEL, kindOf, opDetail, opFeather, opOpacity, percent, type Mask, type MaskOp } from './mask';
   import { SHAPE_ICON } from './maskicons';
   import MaskToggle from './MaskToggle.svelte';
 
@@ -32,6 +32,7 @@
   const rows = $derived(
     (mask.op ?? []).map((op) => ({
       op,
+      kind: kindOf(mask, op),
       Icon: SHAPE_ICON[op.shape],
       text: detail(op),
       // With the whole mask off, every part shows off.
@@ -46,7 +47,7 @@
 </script>
 
 <ul aria-label="Mask parts">
-  {#each rows as { op, Icon, text, off }, i (i)}
+  {#each rows as { op, kind, Icon, text, off }, i (i)}
     <li class={{ selected: selected.includes(i), off }}>
       <button
         class="pick"
@@ -55,7 +56,7 @@
         {@attach onselect ? hold(() => onselect(i), { touchOnly: true }) : null}
         {disabled}
       >
-        <span class="sign" title={{ add: 'Added', subtract: 'Subtracted', intersect: 'Only where they overlap' }[op.mode]}>{MODE_SIGN[op.mode]}</span>
+        <span class="sign" title={{ in: 'Paints in', out: 'Paints out', intersect: 'Only where they overlap' }[kind]}>{KIND_SIGN[kind]}</span>
         <span class="glyph"><Icon size={17} strokeWidth={1.75} /></span>
         <span class="text">
           <span>{SHAPE_LABEL[op.shape]}</span>

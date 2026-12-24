@@ -3,7 +3,7 @@
 // what is here and ask for changes; the app keeps the setlist, its history,
 // and what a mask belongs to (a step, or a group).
 
-import type { Mask, MaskMode, MaskOp, MaskShape, Stroke, ToolState } from './mask';
+import type { Mask, MaskKind, MaskOp, MaskShape, Stroke, ToolState } from './mask';
 import type { Light } from './maskdraw';
 
 export interface MaskHost {
@@ -20,10 +20,9 @@ export interface MaskHost {
   stopMasking(): void;
 
   /** Changes; `commit` false while a finger is still down. */
-  updateMask(id: string, patch: Partial<Mask>, commit?: boolean): void;
   updateMaskOp(id: string, index: number, patch: Partial<MaskOp>, commit?: boolean): void;
   setOpsBlend(id: string, patch: { opacity?: number; feather?: number }, commit?: boolean): void;
-  setMaskOpMode(id: string, index: number, mode: MaskMode): void;
+  setMaskOpKind(id: string, index: number, kind: MaskKind): void;
   toggleMaskOff(id: string, index?: number): void;
   removeMaskOps(id: string, indices: number[]): void;
   addStroke(id: string, index: number, stroke: Stroke): void;
@@ -54,6 +53,4 @@ export interface MaskHost {
   /** The picture's brightness as it reaches the step, lying over what is
    *  shown of it; null until it is there. Only a brightness part needs it. */
   readonly maskLight: Light | null;
-  /** Show the original while `on`. */
-  compare(on: boolean): void;
 }

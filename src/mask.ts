@@ -221,6 +221,52 @@ export function withMode(ops: MaskOp[], index: number, mode: MaskMode): { ops: M
   return { ops: ops.map((o, i) => (i === index ? op : o)), order: idx };
 }
 
+/**
+ * What a part does to the mask, in the words on screen: `in` lets the step
+ * show there, `out` keeps it away, `intersect` limits what is painted above
+ * it. The first part says where the mask starts from: nowhere when it paints
+ * in, everywhere when it paints out.
+ *
+ * A setlist says the same with modes and one `invert` for the whole mask.
+ * "Starts everywhere" is an inverted mask whose first part is added, and in
+ * an inverted mask adding paints out and subtracting paints in, exactly:
+ * 1 - (m + v - m v) = (1 - m)(1 - v). So any saved mask reads this way as it
+ * is, and changing a part's kind only rewrites `invert` and the modes.
+ */
+export type MaskKind = 'in' | 'out' | 'intersect';
+
+export function kindOf(mask: Mask | undefined, op: MaskOp): MaskKind {
+  if (op.mode === 'intersect') return 'intersect';
+  return (op.mode === 'subtract') !== !!mask?.invert ? 'out' : 'in';
+}
+
+const MODE_OF: Record<MaskKind, MaskMode> = { in: 'add', out: 'subtract', intersect: 'intersect' };
+
+/** Parts with their kind written as a mode, `add` for in and `subtract` for
+ *  out, whatever the mask they are in: how they are copied and edited. */
+export function plainOps(mask: Mask | undefined): MaskOp[] {
+  return (mask?.op ?? []).map((op) => ({ ...op, mode: MODE_OF[kindOf(mask, op)] }) as MaskOp);
+}
+
+/**
+ * Plain parts as a mask again. Left with only limits, there is nothing for
+ * them to limit, so the first one paints: out if `out`, else in.
+ */
+export function fromPlain(ops: MaskOp[], out = false): { invert: boolean; op: MaskOp[] } {
+  const first = ops.findIndex((op) => op.mode !== 'intersect');
+  const list = first < 0 ? ops.map((op, i) => (i ? op : ({ ...op, mode: out ? 'subtract' : 'add' } as MaskOp))) : ops;
+  const invert = list[Math.max(0, first)]?.mode === 'subtract';
+  if (!invert) return { invert, op: list };
+  const flip: Record<MaskMode, MaskMode> = { add: 'subtract', subtract: 'add', intersect: 'intersect' };
+  return { invert, op: list.map((op) => ({ ...op, mode: flip[op.mode] }) as MaskOp) };
+}
+
+/** Change what one part does. `order` is as withMode's. */
+export function withKind(mask: Mask, index: number, kind: MaskKind): { invert: boolean; op: MaskOp[]; order: number[] } {
+  const { ops, order } = withMode(plainOps(mask), index, MODE_OF[kind]);
+  return { ...fromPlain(ops, mask.invert), order };
+}
+
 /** Where a selected component ends up after some are removed (null if it was). */
 export function afterRemoval(active: number | null, removed: number[]): number | null {
   if (active === null || removed.includes(active)) return null;
@@ -512,4 +558,5 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
 }
 
 /** What each way of joining the parts above it is written as in the list. */
-export const MODE_SIGN: Record<MaskMode, string> = { add: '+', subtract: '\u2212', intersect: '\u2229' };
+export const KIND_SIGN: Record<MaskKind, string> = { in: '+', out: '\u2212', intersect: '\u2229' };
+export const KIND_LABEL: Record<MaskKind, string> = { in: 'Paint in', out: 'Paint out', intersect: 'Intersect' };

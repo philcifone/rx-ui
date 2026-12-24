@@ -1,12 +1,12 @@
 <script lang="ts">
   // The mask screen: working on a mask takes the steps' place in the panel,
   // so a whole part's settings fit beside (or, on a phone, under) the photo.
-  // The header stays put: what is being masked, the original while held, the
+  // The header stays put: what is being masked, the
   // apple that shows or hides the mask, the arrow beside it for the other
   // views and the colors, and Done.
   //
   // Phone (`sheet`): the parts in a strip, then the chosen one in tabs: its
-  // own settings, its Edge, and how it joins the rest. Desktop: the list on
+  // own settings, its Edge, and whether it paints in or out. Desktop: the list on
   // top and all of a part's settings under it.
   //
   // A hold on a part (or a shift-click) selects several: opacity and feather
@@ -17,7 +17,6 @@
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import Copy from '@lucide/svelte/icons/copy';
   import Eraser from '@lucide/svelte/icons/eraser';
-  import Eye from '@lucide/svelte/icons/eye';
   import Paintbrush from '@lucide/svelte/icons/paintbrush';
   import Plus from '@lucide/svelte/icons/plus';
   import Scissors from '@lucide/svelte/icons/scissors';
@@ -28,16 +27,18 @@
   import DualRange from './DualRange.svelte';
   import { hold } from './hold';
   import {
-    MODE_SIGN,
+    KIND_LABEL,
+    KIND_SIGN,
     SHAPE_LABEL,
     TINTS,
     brushScale,
     featherScale,
+    kindOf,
     opFeather,
     opOpacity,
     percent,
+    type MaskKind,
     type MaskLook,
-    type MaskMode,
     type MaskOp,
     type Tint,
   } from './mask';
@@ -74,7 +75,7 @@
   const tabs = $derived<{ id: Tab; name: string }[]>([
     ...(own && op ? [{ id: 'own' as const, name: SHAPE_LABEL[op.shape] }] : []),
     { id: 'edge', name: 'Edge' },
-    { id: 'join', name: 'Join' },
+    { id: 'join', name: 'In / Out' },
   ]);
   const at = $derived(tabs.some((t) => t.id === tab) ? tab : tabs[0].id);
 
@@ -83,11 +84,8 @@
     { id: 'bw', name: 'B&W' },
     { id: 'cutout', name: 'Cutout' },
   ];
-  const MODES: { id: MaskMode; name: string }[] = [
-    { id: 'add', name: 'Add' },
-    { id: 'subtract', name: 'Subtract' },
-    { id: 'intersect', name: 'Intersect' },
-  ];
+  // A lone part has nothing to limit.
+  const kinds = $derived<MaskKind[]>(ops.length > 1 ? ['in', 'out', 'intersect'] : ['in', 'out']);
   const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
 
   const picked = $derived(op?.shape === 'path' && host.penPoint !== null ? (op.points[host.penPoint] ?? null) : null);
@@ -107,8 +105,6 @@
 
 {#snippet slider(o: {
   name: string;
-  /** What it does, under the name. */
-  says?: string;
   at: number;
   max: number;
   text: string;
@@ -117,7 +113,7 @@
   title?: string;
 })}
   <label class="slider">
-    <span class="lbl">{o.name}{#if o.says}<small>{o.says}</small>{/if}</span>
+    <span class="lbl">{o.name}</span>
     <input
       type="range"
       min="0"
@@ -153,7 +149,6 @@
     })}
     {@render slider({
       name: 'Hardness',
-      says: 'the next stroke',
       at: Math.round(tool.hardness * 100),
       max: 100,
       text: `${Math.round(tool.hardness * 100)}%`,
@@ -220,7 +215,6 @@
   })}
   {@render slider({
     name: 'Feather',
-    says: several ? 'all selected' : 'the whole part',
     at: featherScale.toSlider(opFeather(p)),
     max: SLIDER_STEPS,
     text: percent(opFeather(p)),
@@ -231,19 +225,9 @@
 {/snippet}
 
 {#snippet join(p: MaskOp, i: number)}
-  <div class="segmented" role="radiogroup" aria-label="How it joins the parts above it">
-    {#each MODES as m (m.id)}
-      <button role="radio" aria-checked={p.mode === m.id} class={{ on: p.mode === m.id }} onclick={() => host.setMaskOpMode(id, i, m.id)}>{m.name}</button>
-    {/each}
-  </div>
-{/snippet}
-
-{#snippet whole()}
-  <div class="segmented" role="radiogroup" aria-label="Where it shows">
-    {#each [false, true] as out (out)}
-      <button role="radio" aria-checked={!!mask?.invert === out} class={{ on: !!mask?.invert === out }} onclick={() => host.updateMask(id, { invert: out })}>
-        {out ? 'Paint out' : 'Paint in'}
-      </button>
+  <div class="segmented" role="radiogroup" aria-label="What it does">
+    {#each kinds.map((k) => ({ k, on: kindOf(mask, p) === k })) as { k, on } (k)}
+      <button role="radio" aria-checked={on} class={{ on }} onclick={() => host.setMaskOpKind(id, i, k)}>{KIND_LABEL[k]}</button>
     {/each}
   </div>
 {/snippet}
@@ -284,22 +268,6 @@
 <div class={['screen', { sheet }]} role="group" aria-label="Mask">
   <div class="head lip">
     <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
-    <button
-      class="icon"
-      title="Hold to see the original"
-      aria-label="Hold to see the original"
-      onpointerdown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        host.compare(true);
-      }}
-      onlostpointercapture={() => host.compare(false)}
-      onkeydown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && host.compare(true)}
-      onkeyup={() => host.compare(false)}
-      onblur={() => host.compare(false)}
-      oncontextmenu={(e) => e.preventDefault()}
-    >
-      <Eye size={19} strokeWidth={1.75} />
-    </button>
     <button
       class="icon"
       onclick={() => host.setTool({ show: !tool.show })}
@@ -357,7 +325,7 @@
             }}
             {@attach hold(() => host.toggleSelected(id, i), { touchOnly: true })}
           >
-            <span class="sign">{MODE_SIGN[p.mode]}</span>
+            <span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>
             <Icon size={17} strokeWidth={1.75} />
             {SHAPE_LABEL[p.shape]}
           </button>
@@ -397,10 +365,9 @@
             {:else}
               {@render join(op, active)}
               <div class="row">
-                <span class="section-label grow">The whole mask</span>
+                <span class="grow"></span>
                 {@render clipboard()}
               </div>
-              {@render whole()}
             {/if}
           {/if}
         </div>
@@ -434,12 +401,6 @@
           {#if !several}{@render ownSettings(op, active)}{/if}
           {@render edge(op)}
           {#if !several}{@render join(op, active)}{/if}
-        </div>
-      {/if}
-      {#if ops.length}
-        <div class="card">
-          <span class="section-label">The whole mask</span>
-          {@render whole()}
         </div>
       {/if}
     {/if}
@@ -489,11 +450,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .head .icon {
-    touch-action: none;
-    -webkit-touch-callout: none;
   }
 
   /* The arrow belongs to the apple. */
@@ -577,12 +533,6 @@
     width: 6.3em;
     font-size: 0.9rem;
     line-height: 1.15;
-  }
-
-  .lbl small {
-    display: block;
-    font-size: 0.72rem;
-    color: var(--fg-dim);
   }
 
   .val {

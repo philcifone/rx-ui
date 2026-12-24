@@ -9,16 +9,21 @@ import {
   cleanTool,
   dragEnds,
   featherScale,
+  fromPlain,
   grab,
   grabHandle,
   insertOp,
+  kindOf,
   migrateMask,
   newComponent,
   opDetail,
   pasteOps,
   percent,
+  plainOps,
+  withKind,
   withMode,
 } from './mask';
+import { drawMask } from './maskdraw';
 import type { MaskMode, MaskOp } from './mask';
 
 const brush = (mode: MaskMode = 'add'): MaskOp => ({ shape: 'brush', mode, stroke: [] });
@@ -259,5 +264,51 @@ describe('masks and the crop (D-52)', () => {
     expect(r).toMatchObject({ from: [0.75, 0.5], to: [0.85, 0.5] });
     const q = toPhoto({ shape: 'rect', mode: 'add', center: [0.5, 0.5], size: [0.5, 0.5] }, f);
     expect(q).toMatchObject({ center: [0.75, 0.5], size: [0.25, 0.25] });
+  });
+});
+
+describe('paint in and paint out, per part', () => {
+  const photo = { x: 0, y: 0, w: 24, h: 16 };
+  const box = (x: number, mode: MaskOp['mode'], opacity = 1): MaskOp => ({ shape: 'rect', mode, center: [x, 0.5], size: [0.4, 0.4], opacity });
+  /** Kinds joined the plain way: start empty or full, then part by part. */
+  const byHand = (ops: MaskOp[]) => {
+    const parts = ops.map((op) => drawMask({ op: [{ ...op, mode: 'add', opacity: 1 }] }, photo, photo, photo).v);
+    return parts[0].map((_, p) =>
+      ops.reduce((m, op, i) => {
+        const [v, o] = [parts[i][p], op.opacity ?? 1];
+        return op.mode === 'add' ? m + o * v * (1 - m) : op.mode === 'subtract' ? m * (1 - o * v) : m * (1 - o + o * v);
+      }, ops[0].mode === 'subtract' ? 1 : 0),
+    );
+  };
+
+  it('draws each part as its kind says, starting where the first one says', () => {
+    for (const a of ['add', 'subtract'] as const)
+      for (const b of ['add', 'subtract'] as const) {
+        const ops = [box(0.3, a), box(0.5, b, 0.6), box(0.6, a, 0.3)];
+        const got = drawMask(fromPlain(ops), photo, photo, photo).v;
+        byHand(ops).forEach((v, i) => expect(got[i]).toBeCloseTo(v, 5));
+      }
+  });
+
+  it('reads a saved mask as it is, and writes the same one back', () => {
+    for (const invert of [false, true]) {
+      const m = { invert, op: [box(0.3, 'add'), box(0.5, 'subtract'), box(0.6, 'intersect')] };
+      expect(m.op.map((op) => kindOf(m, op))).toEqual(invert ? ['out', 'in', 'intersect'] : ['in', 'out', 'intersect']);
+      expect(fromPlain(plainOps(m))).toEqual(m);
+    }
+  });
+
+  it('changing one part leaves what the others do', () => {
+    const m = { invert: false, op: [box(0.3, 'add'), box(0.5, 'add'), box(0.6, 'subtract')] };
+    const next = withKind(m, 0, 'out');
+    expect(next.op.map((op) => kindOf(next, op))).toEqual(['out', 'in', 'out']);
+    expect(next.invert).toBe(true);
+    const back = withKind(next, 0, 'in');
+    expect({ invert: back.invert, op: back.op }).toEqual(m);
+  });
+
+  it('a limit left alone paints', () => {
+    expect(fromPlain([box(0.3, 'intersect')])).toEqual({ invert: false, op: [box(0.3, 'add')] });
+    expect(fromPlain([box(0.3, 'intersect')], true)).toEqual({ invert: true, op: [box(0.3, 'add')] });
   });
 });

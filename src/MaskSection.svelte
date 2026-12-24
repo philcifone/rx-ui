@@ -78,13 +78,6 @@
       <p class="dim note">No mask: the {what} shows everywhere. Start one with:</p>
       {@render add()}
     {:else}
-      <div class="segmented" role="radiogroup" aria-label="Where the {what} shows">
-        {#each [false, true] as out (out)}
-          <button role="radio" aria-checked={!!mask.invert === out} class={{ on: !!mask.invert === out }} onclick={() => host.updateMask(id, { invert: out })}>
-            {out ? 'Paint out' : 'Paint in'}
-          </button>
-        {/each}
-      </div>
       <MaskParts
         {mask}
         disabled={!usable}
