@@ -1,0 +1,634 @@
+<script lang="ts">
+  // The mask screen: working on a mask takes the steps' place in the panel,
+  // so a whole part's settings fit beside (or, on a phone, under) the photo.
+  // The header stays put: what is being masked, the
+  // apple that shows or hides the mask, the arrow beside it for the other
+  // views and the colors, and Done.
+  //
+  // Phone (`sheet`): the parts in a strip, then the chosen one in tabs: its
+  // own settings, its Edge, and whether it paints in or out. Desktop: the list on
+  // top and all of a part's settings under it.
+  //
+  // A hold on a part (or a shift-click) selects several: opacity and feather
+  // then set all of them, and copy, cut and remove take them together.
+  import Apple from '@lucide/svelte/icons/apple';
+  import Check from '@lucide/svelte/icons/check';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Eraser from '@lucide/svelte/icons/eraser';
+  import Paintbrush from '@lucide/svelte/icons/paintbrush';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Scissors from '@lucide/svelte/icons/scissors';
+  import Spline from '@lucide/svelte/icons/spline';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import X from '@lucide/svelte/icons/x';
+  import DoneKey from './DoneKey.svelte';
+  import DualRange from './DualRange.svelte';
+  import { hold } from './hold';
+  import {
+    KIND_LABEL,
+    KIND_SIGN,
+    SHAPE_LABEL,
+    TINTS,
+    brushScale,
+    featherScale,
+    kindOf,
+    opFeather,
+    opOpacity,
+    percent,
+    type MaskKind,
+    type MaskLook,
+    type MaskOp,
+    type Tint,
+  } from './mask';
+  import MaskAdd from './MaskAdd.svelte';
+  import type { MaskHost } from './maskhost';
+  import { SHAPE_ICON } from './maskicons';
+  import MaskParts from './MaskParts.svelte';
+  import MaskToggle from './MaskToggle.svelte';
+  import { OFF_PATHS } from './offpaths';
+  import Slashed from './Slashed.svelte';
+  import { SLIDER_STEPS } from './slider';
+
+  interface Props {
+    host: MaskHost;
+    /** In a phone's bottom sheet. */
+    sheet?: boolean;
+  }
+  let { host, sheet = false }: Props = $props();
+
+  const id = $derived(host.masking ?? '');
+  const mask = $derived(host.maskTarget?.mask);
+  const ops = $derived(mask?.op ?? []);
+  const active = $derived(host.activeOp);
+  const op = $derived(active === null ? null : (ops[active] ?? null));
+  const several = $derived(host.selected.length > 1);
+  const tool = $derived(host.tool);
+
+  let adding = $state(false);
+  const menu = $derived(adding || !ops.length);
+
+  type Tab = 'own' | 'edge' | 'join';
+  let tab = $state<Tab>('own');
+  const own = $derived(op?.shape === 'brush' || op?.shape === 'path' || op?.shape === 'brightness');
+  const tabs = $derived<{ id: Tab; name: string }[]>([
+    ...(own && op ? [{ id: 'own' as const, name: SHAPE_LABEL[op.shape] }] : []),
+    { id: 'edge', name: 'Edge' },
+    { id: 'join', name: 'In / Out' },
+  ]);
+  const at = $derived(tabs.some((t) => t.id === tab) ? tab : tabs[0].id);
+
+  const LOOKS: { id: MaskLook; name: string }[] = [
+    { id: 'color', name: 'Color' },
+    { id: 'bw', name: 'B&W' },
+    { id: 'cutout', name: 'Cutout' },
+  ];
+  // A lone part has nothing to limit.
+  const kinds = $derived<MaskKind[]>(ops.length > 1 ? ['in', 'out', 'intersect'] : ['in', 'out']);
+  const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
+
+  const picked = $derived(op?.shape === 'path' && host.penPoint !== null ? (op.points[host.penPoint] ?? null) : null);
+
+  function look(next: Partial<{ look: MaskLook; tint: Tint }>) {
+    // Picking a view shows it.
+    host.setTool({ ...next, ...(tool.show ? {} : { show: true }) });
+  }
+
+  // The chip of the part in hand stays in sight.
+  let strip = $state<HTMLElement>();
+  $effect(() => {
+    void [active, ops.length];
+    strip?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+</script>
+
+{#snippet slider(o: {
+  name: string;
+  at: number;
+  max: number;
+  text: string;
+  set: (v: number) => void;
+  done?: () => void;
+  title?: string;
+})}
+  <label class="slider">
+    <span class="lbl">{o.name}</span>
+    <input
+      type="range"
+      min="0"
+      max={o.max}
+      step="1"
+      value={o.at}
+      style:--pct="{(o.at / o.max) * 100}%"
+      oninput={(e) => o.set(Number(e.currentTarget.value))}
+      onchange={() => o.done?.()}
+      title={o.title}
+    />
+    <span class="val">{o.text}</span>
+  </label>
+{/snippet}
+
+{#snippet ownSettings(p: MaskOp, i: number)}
+  {#if p.shape === 'brush'}
+    <div class="segmented" role="radiogroup" aria-label="Brush">
+      <button role="radio" aria-checked={tool.tool === 'paint'} class={{ on: tool.tool === 'paint' }} onclick={() => host.setTool({ tool: 'paint' })} title="Paint (B)">
+        <Paintbrush size={15} strokeWidth={1.75} /> Paint
+      </button>
+      <button role="radio" aria-checked={tool.tool === 'erase'} class={{ on: tool.tool === 'erase' }} onclick={() => host.setTool({ tool: 'erase' })} title="Erase (E)">
+        <Eraser size={15} strokeWidth={1.75} /> Erase
+      </button>
+    </div>
+    {@render slider({
+      name: 'Size',
+      at: brushScale.toSlider(tool.size),
+      max: SLIDER_STEPS,
+      text: percent(tool.size),
+      set: (v) => host.setTool({ size: brushScale.fromSlider(v) }),
+      title: 'Brush size ([ and ] keys)',
+    })}
+    {@render slider({
+      name: 'Hardness',
+      at: Math.round(tool.hardness * 100),
+      max: 100,
+      text: `${Math.round(tool.hardness * 100)}%`,
+      set: (v) => host.setTool({ hardness: v / 100 }),
+      title: 'How crisp the edge of the strokes you paint next is',
+    })}
+  {:else if p.shape === 'brightness'}
+    <div class="slider">
+      <span class="lbl">Range</span>
+      <DualRange
+        lo={Math.round(p.low * 100)}
+        hi={Math.round(p.high * 100)}
+        step={1}
+        labelLo="Darkest brightness included"
+        labelHi="Brightest brightness included"
+        oninput={(lo, hi) => host.updateMaskOp(id, i, { low: lo / 100, high: hi / 100 }, false)}
+        onchange={() => host.commit()}
+      />
+      <span class="val">{Math.round(p.low * 100)}-{Math.round(p.high * 100)}</span>
+    </div>
+    {@render slider({
+      name: 'Soft',
+      at: Math.round(p.soft * 200),
+      max: 100,
+      text: String(Math.round(p.soft * 100)),
+      set: (v) => host.updateMaskOp(id, i, { soft: v / 200 }, false),
+      done: () => host.commit(),
+      title: 'How gently it starts and ends',
+    })}
+  {:else if p.shape === 'path'}
+    {#if host.penPlacing}
+      <div class="row">
+        <span class="note dim grow">Tap to add points; drag as you place one to curve its sides. Tap the first point to close.</span>
+        <button class="button" onclick={() => host.finishPen()} title="Stop adding points (Enter)">
+          <Check size={15} strokeWidth={1.75} /> Finish
+        </button>
+      </div>
+    {:else if picked}
+      <div class="row">
+        <div class="segmented grow" role="radiogroup" aria-label="Point">
+          <button role="radio" aria-checked={picked.length !== 4} class={{ on: picked.length !== 4 }} onclick={() => picked.length === 4 && host.togglePenSmooth()} title="A sharp corner">Corner</button>
+          <button role="radio" aria-checked={picked.length === 4} class={{ on: picked.length === 4 }} onclick={() => picked.length !== 4 && host.togglePenSmooth()} title="Handles that curve its sides">
+            <Spline size={14} strokeWidth={1.75} /> Smooth
+          </button>
+        </div>
+        <button class="icon" onclick={() => host.removePenPoint()} disabled={p.points.length <= 1} title="Remove this point (Delete)" aria-label="Remove this point">
+          <X size={17} strokeWidth={1.75} />
+        </button>
+      </div>
+    {:else}
+      <p class="note dim">Drag its points. Tap a side to add one, or a point for its handles.</p>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet edge(p: MaskOp)}
+  {@render slider({
+    name: 'Opacity',
+    at: Math.round(opOpacity(p) * 100),
+    max: 100,
+    text: `${Math.round(opOpacity(p) * 100)}%`,
+    set: (v) => host.setOpsBlend(id, { opacity: v / 100 }, false),
+    done: () => host.commit(),
+  })}
+  {@render slider({
+    name: 'Feather',
+    at: featherScale.toSlider(opFeather(p)),
+    max: SLIDER_STEPS,
+    text: percent(opFeather(p)),
+    set: (v) => host.setOpsBlend(id, { feather: featherScale.fromSlider(v) }, false),
+    done: () => host.commit(),
+    title: 'Softens the edge of everything in this part, painted or drawn',
+  })}
+{/snippet}
+
+{#snippet join(p: MaskOp, i: number)}
+  <div class="segmented" role="radiogroup" aria-label="What it does">
+    {#each kinds.map((k) => ({ k, on: kindOf(mask, p) === k })) as { k, on } (k)}
+      <button role="radio" aria-checked={on} class={{ on }} onclick={() => host.setMaskOpKind(id, i, k)}>{KIND_LABEL[k]}</button>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet clipboard()}
+  <button class="icon" onclick={() => host.copyMaskOps(id)} disabled={!host.selected.length} title="Copy" aria-label="Copy the selected parts">
+    <Copy size={17} strokeWidth={1.75} />
+  </button>
+  <button class="icon" onclick={() => host.cutMaskOps(id)} disabled={!host.selected.length} title="Cut (paste into another step to move it)" aria-label="Cut the selected parts">
+    <Scissors size={17} strokeWidth={1.75} />
+  </button>
+  <button class="icon" onclick={() => host.pasteMaskOps(id)} disabled={!host.maskClipboard.length} title="Paste" aria-label="Paste">
+    <ClipboardPaste size={17} strokeWidth={1.75} />
+  </button>
+{/snippet}
+
+{#snippet trash()}
+  <button class="icon danger" onclick={() => host.removeMaskOps(id, $state.snapshot(host.selected))} title="Remove" aria-label={several ? 'Remove the selected parts' : 'Remove this part'}>
+    <Trash2 size={17} strokeWidth={1.75} />
+  </button>
+{/snippet}
+
+{#snippet addMenu()}
+  <MaskAdd
+    onadd={(shape) => {
+      adding = false;
+      tab = 'own';
+      host.addComponent(id, shape);
+    }}
+    onpaste={() => {
+      adding = false;
+      host.pasteMaskOps(id);
+    }}
+    copied={host.maskClipboard.length}
+  />
+{/snippet}
+
+<div class={['screen', { sheet }]} role="group" aria-label="Mask">
+  <div class="head lip">
+    <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
+    <button
+      class="icon"
+      onclick={() => host.setTool({ show: !tool.show })}
+      aria-pressed={tool.show}
+      aria-label="Show the mask"
+      title={tool.show ? 'Hide the mask to see the picture' : 'Show the mask'}
+    >
+      {#if tool.show}<Apple size={19} strokeWidth={1.75} style="fill: {rgb(tool.tint)}" />{:else}<Slashed paths={OFF_PATHS.apple} size={19} />{/if}
+    </button>
+    <button
+      class={['icon arrow', { open: tool.views }]}
+      onclick={() => host.setTool({ views: !tool.views })}
+      aria-expanded={tool.views}
+      aria-label="Mask views and colors"
+      title="Mask views and colors"
+    >
+      <ChevronDown size={17} strokeWidth={1.75} />
+    </button>
+    <DoneKey title="Done with the mask (Enter)" onclick={() => host.stopMasking()} />
+  </div>
+
+  <div class="settings scroll-well">
+    {#if tool.views}
+      <div class="card views">
+        <div class="segmented looks" role="radiogroup" aria-label="Show the mask as">
+          {#each LOOKS.map((l) => ({ ...l, on: tool.show && tool.look === l.id })) as { on, ...l } (l.id)}
+            <button role="radio" aria-checked={on} class={{ on }} onclick={() => look({ look: l.id })}>{l.name}</button>
+          {/each}
+        </div>
+        <div class="swatches" role="radiogroup" aria-label="Mask color">
+          {#each Object.keys(TINTS) as Tint[] as t (t)}
+            <button
+              class={['swatch', { on: tool.tint === t }]}
+              role="radio"
+              aria-checked={tool.tint === t}
+              aria-label={t}
+              title={t[0].toUpperCase() + t.slice(1)}
+              style:--swatch={rgb(t)}
+              onclick={() => look({ tint: t, look: 'color' })}
+            ></button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if sheet}
+      <div class="strip" bind:this={strip} aria-label="Mask parts">
+        {#each ops.map((p) => ({ p, Icon: SHAPE_ICON[p.shape] })) as { p, Icon }, i (i)}
+          <button
+            class={['button chip', { on: i === active && !adding, more: several && host.selected.includes(i), off: p.off || mask?.off }]}
+            aria-pressed={i === active}
+            onclick={() => {
+              adding = false;
+              host.selectComponent(id, i);
+            }}
+            {@attach hold(() => host.toggleSelected(id, i), { touchOnly: true })}
+          >
+            <span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>
+            <Icon size={17} strokeWidth={1.75} />
+            {SHAPE_LABEL[p.shape]}
+          </button>
+        {/each}
+        {#if ops.length}
+          <button class={['button chip', { on: adding }]} onclick={() => (adding = !adding)} aria-expanded={adding} aria-label="Add a part" title="Add a part">
+            <Plus size={18} strokeWidth={1.75} />
+          </button>
+        {/if}
+      </div>
+      {#if menu}
+        <div class="card">{@render addMenu()}</div>
+      {:else if op && active !== null}
+        <div class="card">
+          {#if several}
+            <div class="row part">
+              <span class="serif grow">{host.selected.length} parts</span>
+              {@render clipboard()}
+              {@render trash()}
+            </div>
+            {@render edge(op)}
+          {:else}
+            <!-- The chip and the first tab say which part it is. -->
+            <div class="row part">
+              <div class="segmented grow" role="tablist" aria-label="Settings">
+                {#each tabs as t (t.id)}
+                  <button role="tab" aria-selected={at === t.id} class={{ on: at === t.id }} onclick={() => (tab = t.id)}>{t.name}</button>
+                {/each}
+              </div>
+              <MaskToggle off={!!op.off || !!mask?.off} what="this part" onclick={() => host.toggleMaskOff(id, active)} />
+              {@render trash()}
+            </div>
+            {#if at === 'own'}
+              {@render ownSettings(op, active)}
+            {:else if at === 'edge'}
+              {@render edge(op)}
+            {:else}
+              {@render join(op, active)}
+              <div class="row">
+                <span class="grow"></span>
+                {@render clipboard()}
+              </div>
+            {/if}
+          {/if}
+        </div>
+      {/if}
+    {:else}
+      <div class="card">
+        {#if mask && ops.length}
+          <MaskParts
+            {mask}
+            {active}
+            selected={host.selected}
+            onpick={(i) => host.selectComponent(id, i)}
+            onselect={(i) => host.toggleSelected(id, i)}
+            ontoggle={(i) => host.toggleMaskOff(id, i)}
+            onremove={(i) => host.removeMaskOps(id, [i])}
+          />
+          <div class="row tight">
+            <button class="plain add" onclick={() => (adding = !adding)} aria-expanded={adding}>
+              <Plus size={16} strokeWidth={1.75} />
+              Add mask
+            </button>
+            <span class="grow"></span>
+            {@render clipboard()}
+          </div>
+        {/if}
+        {#if menu}{@render addMenu()}{/if}
+      </div>
+      {#if op && active !== null}
+        <div class="card">
+          <span class="serif">{several ? `${host.selected.length} parts` : SHAPE_LABEL[op.shape]}</span>
+          {#if !several}{@render ownSettings(op, active)}{/if}
+          {@render edge(op)}
+          {#if !several}{@render join(op, active)}{/if}
+        </div>
+      {/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .screen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* The shade at the panel's foot; the header casts the upper one. */
+  .screen::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    height: var(--lip-depth);
+    pointer-events: none;
+    box-shadow: var(--lip-shade-up);
+  }
+
+  /* As Edit mode's Steps header, to the pixel. */
+  .head {
+    flex: none;
+    position: relative; /* its shade falls over the settings */
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 38px;
+    padding: 12px var(--pad) 6px calc(var(--pad) + 4px);
+    --under: var(--bg);
+    background: var(--bg);
+  }
+
+  .title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The arrow belongs to the apple. */
+  .arrow {
+    margin: 0 6px 0 -6px;
+    min-width: 28px;
+    padding-inline: 2px;
+    transition: transform 0.15s;
+  }
+
+  .arrow.open :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .settings {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--fill-strong) transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));
+  }
+
+  .card {
+    --under: var(--card);
+    background: var(--card);
+    box-shadow: var(--raised-low);
+    border-radius: var(--radius-lg);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .row,
+  .slider,
+  .views {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .row.tight,
+  .row.part {
+    gap: 4px;
+  }
+
+  .views {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  /* As wide as its words: beside the colors, or over them on a narrow pane. */
+  .looks {
+    flex: 1 0 auto;
+  }
+
+  .looks button {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .slider input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lbl {
+    flex: none;
+    width: 6.3em;
+    font-size: 0.9rem;
+    line-height: 1.15;
+  }
+
+  .val {
+    flex: none;
+    min-width: 4.5ch;
+    text-align: right;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-dim);
+  }
+
+  .note {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  .segmented button {
+    gap: 6px;
+  }
+
+  .add {
+    color: var(--accent);
+  }
+
+  .strip {
+    flex: none;
+    display: flex;
+    gap: 9px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the chips' shadows, inside what is clipped. */
+    margin: -4px calc(var(--pad) * -1);
+    padding: 4px var(--pad) 9px;
+  }
+
+  .chip {
+    flex: none;
+    gap: 7px;
+    min-height: 40px;
+    padding: 4px 11px;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .chip.on {
+    --under: color-mix(in srgb, var(--accent) 22%, var(--card));
+    background: var(--under);
+    color: var(--accent);
+  }
+
+  .chip.more {
+    outline: 1.5px solid var(--accent);
+    outline-offset: -1.5px;
+  }
+
+  .chip.off {
+    opacity: 0.6;
+  }
+
+  .chip .sign {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--fill-strong);
+    color: var(--fg);
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .swatches {
+    flex: none;
+    display: flex;
+    gap: 9px;
+  }
+
+  .swatch {
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    border: 3px solid var(--card);
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: 0 0 0 1px var(--fill-strong);
+  }
+
+  .swatch:hover:not(:disabled) {
+    background: var(--swatch);
+  }
+
+  .swatch.on {
+    box-shadow: 0 0 0 2.5px var(--accent);
+  }
+</style>

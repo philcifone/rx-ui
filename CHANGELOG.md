@@ -3,6 +3,40 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.3.0 (2026-12-24)
+
+The mask tools, moved here from the apps and rebuilt around the real mask.
+
+- `MaskPainter.svelte` draws the mask itself in the browser, with the
+  engine's math: hardness, opacity, feather, how parts join and Paint out all
+  show under the finger, and nothing changes on lifting. The app no longer
+  asks its server for the mask's picture, only, for a brightness part, for
+  how bright the picture is (`maskLight`). The cursor's ring fades as the
+  brush does; a small brush can have a magnifier (`tool.magnify`). What is
+  dragged stops at the photo's edge.
+- `MaskScreen.svelte`: a mask is worked on in the panel's place, with views
+  (color, black and white, cutout) and four colors. Each part paints in,
+  paints out or intersects (`MaskKind`); this replaces both the whole mask's
+  Paint in / Paint out and Add / Subtract. The first part says whether the
+  mask starts from nothing or from everything. Saved masks read as they are:
+  `kindOf`, `plainOps`, `fromPlain` and `withKind` in `mask` translate to
+  the setlist's `invert` and modes.
+- `MaskSection.svelte`: opacity and the list of parts in a step's Toolbox.
+- `mask`, `shapes`, `slider`, `scroll`, `maskdraw`, `maskview`, `maskhost`,
+  `MaskToggle.svelte`, `DualRange.svelte`.
+- **Replaces** the app's `MaskPainter`, `MaskToggle`, `Slashed` and
+  `DualRange` components, all of `BlendSection` but its wiring, and its
+  `mask.ts`, `shapes.ts`, `slider.ts` and `scroll.ts` with their tests; the
+  mask types in `types.ts`; `OFF_PATHS` in `icons.ts`; and the store's
+  `refreshMask`, `maskUrl`, `maskRevision` and `paintedRevision`.
+- **To wire it:** give the store `maskLight`, `maskTarget.name` and
+  `setMaskOpKind` (for `setMaskOpMode`); copy parts with `plainOps`, and put
+  them in or take them out through `fromPlain`. Show
+  `MaskScreen` in the panel while there is a `maskTarget`, and pass
+  `MaskPainter` `canvas`: where a feather stops, the crop in glitchRx (it
+  crops first), the whole photo in photoRx. With the mask hidden
+  (`tool.show` off), the stage shows the original while the photo is held.
+
 ## 0.2.3 (2026-12-22)
 
 Three pieces photoRx, glitchRx and ScanRx each have a copy of. Nothing
