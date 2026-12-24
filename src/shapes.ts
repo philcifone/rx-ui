@@ -149,6 +149,19 @@ export function dragRect(
   }
 }
 
+/**
+ * A drag that keeps `pts` on the photo, so what is dragged can always be
+ * reached again: the part of (dx, dy) that takes none of them past an edge.
+ * Points already outside (an older setlist's) may stay there, or come in.
+ */
+export function stay(pts: Pt[], dx: number, dy: number, w: number, h: number): Pt {
+  const one = (at: number[], d: number, end: number) => {
+    const [lo, hi] = [Math.min(0, ...at), Math.max(end, ...at)];
+    return Math.min(hi - Math.max(...at), Math.max(lo - Math.min(...at), d));
+  };
+  return [one(pts.map((p) => p[0]), dx, w), one(pts.map((p) => p[1]), dy, h)];
+}
+
 // ---------------------------------------------------------------------------
 // Pen paths
 

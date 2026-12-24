@@ -466,3 +466,36 @@ export function drawMask(
   if (mask.invert) for (let i = 0; i < m.v.length; i++) m.v[i] = 1 - m.v[i];
   return m;
 }
+
+/** The picture's brightness as it reaches the step, 0 to 255 a pixel. */
+export interface Light {
+  w: number;
+  h: number;
+  v: ArrayLike<number>;
+}
+
+/** A brightness range over `area`, read from `light`, which lies over `on`. */
+export function drawBrightness(op: { low: number; high: number; soft: number }, light: Light, on: Box, area: Box): Layer {
+  const out = layerOf(area);
+  const clamp = (v: number, n: number) => Math.min(n - 1, Math.max(0, v));
+  const { low, high, soft } = op;
+  for (let y = 0, k = 0; y < area.h; y++) {
+    const fy = ((area.y + y + 0.5 - on.y) / on.h) * light.h - 0.5;
+    const y0 = Math.floor(fy);
+    const [r0, r1, ty] = [clamp(y0, light.h) * light.w, clamp(y0 + 1, light.h) * light.w, fy - y0];
+    for (let x = 0; x < area.w; x++, k++) {
+      const fx = ((area.x + x + 0.5 - on.x) / on.w) * light.w - 0.5;
+      const x0 = Math.floor(fx);
+      const [c0, c1, tx] = [clamp(x0, light.w), clamp(x0 + 1, light.w), fx - x0];
+      const v = light.v;
+      const l = ((v[r0 + c0] * (1 - tx) + v[r0 + c1] * tx) * (1 - ty) + (v[r1 + c0] * (1 - tx) + v[r1 + c1] * tx) * ty) / 255;
+      out.v[k] =
+        soft > 0
+          ? Math.min(Math.min(1, Math.max(0, (l - (low - soft)) / soft)), Math.min(1, Math.max(0, (high + soft - l) / soft)))
+          : low <= l && l <= high
+            ? 1
+            : 0;
+    }
+  }
+  return out;
+}

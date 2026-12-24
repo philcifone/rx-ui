@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  stay,
   dragRect,
   grabPath,
   grabRect,
@@ -139,5 +140,16 @@ describe('pen paths', () => {
     expect(toggleSmooth(s, 0, W, H)[0]).toEqual([0.25, 0.25]);
     expect(pathPin(square, W, H)).toEqual([200, 100]);
     expect(pathPin([], W, H)).toBeNull();
+  });
+});
+
+describe('shapes stay on the photo', () => {
+  it('a drag stops at the edge, each way on its own', () => {
+    expect(stay([[10, 20]], -30, 5, 100, 80)).toEqual([-10, 5]);
+    expect(stay([[10, 20], [90, 60]], 30, 30, 100, 80)).toEqual([10, 20]);
+  });
+  it('what is already outside is left there, and can come back', () => {
+    expect(stay([[-15, 20]], -5, 0, 100, 80)).toEqual([0, 0]);
+    expect(stay([[-15, 20]], 40, 0, 100, 80)).toEqual([40, 0]);
   });
 });

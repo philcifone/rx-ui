@@ -2,7 +2,7 @@
 // only what it touches: a stroke being painted redraws the few pixels under
 // it, a slider one part, and only a zoom or a pan everything.
 
-import type { MaskOp, Stroke } from './mask';
+import { TINTS, type MaskLook, type MaskOp, type Stroke, type Tint } from './mask';
 import {
   around,
   cut,
@@ -18,19 +18,6 @@ import {
   type Box,
   type Layer,
 } from './maskdraw';
-
-/** What the mask is drawn as: a color over the picture, black and white, or
- *  the picture cut out on gray. */
-export type MaskLook = 'color' | 'bw' | 'cutout';
-
-/** The overlay's colors, in the order they are offered. */
-export const TINTS = {
-  red: [204, 36, 29],
-  green: [64, 160, 43],
-  blue: [48, 110, 200],
-  yellow: [250, 189, 47],
-} as const;
-export type Tint = keyof typeof TINTS;
 
 /** How strongly the color covers the picture where the mask is full. */
 const COVER = 0.5;
@@ -75,10 +62,11 @@ export class MaskView {
   private live: { index: number; layer: Layer; points: number; erase: boolean; box: Box | null } | null = null;
 
   /**
-   * `read` draws a part read from the picture (a brightness range), over
-   * the pixels asked for, or gives null while it has none.
+   * `read` draws a part read from the picture (a brightness range) over the
+   * pixels asked for, `scale` times the screen's, or gives null while it has
+   * no picture to read.
    */
-  constructor(private read: (index: number, area: Box, canvas: Box) => Layer | null = () => null) {}
+  constructor(private read: (op: MaskOp, area: Box, scale: number) => Layer | null = () => null) {}
 
   /** The picture moved on the screen, or its size changed. */
   place(photo: Box, canvas: Box, screen: Box): void {
@@ -117,7 +105,7 @@ export class MaskView {
         return part;
       }
       dirty = this.area;
-      return this.draw(op, i, key, strokes);
+      return this.draw(op, key, strokes);
     });
     if (dirty) this.join(dirty);
     return dirty;
@@ -131,12 +119,12 @@ export class MaskView {
     this.update(this.ops, this.invert);
   }
 
-  private draw(op: MaskOp, i: number, key: string, strokes: string[]): Part {
+  private draw(op: MaskOp, key: string, strokes: string[]): Part {
     const photo = scaled(this.photo, featherOf(op, this.photo).s);
     const want = needed(op, this.photo, this.canvas, this.area);
     const shape =
       op.shape === 'brightness'
-        ? (this.read(i, want, scaled(this.canvas, featherOf(op, this.photo).s)) ?? { ...want, v: new Float32Array(want.w * want.h) })
+        ? (this.read(op, want, featherOf(op, this.photo).s) ?? { ...want, v: new Float32Array(want.w * want.h) })
         : drawShape(op, photo, want);
     return { key, strokes, shape, done: feathered(shape, op, this.photo, this.canvas, this.area) };
   }

@@ -68,9 +68,6 @@ export interface Mask {
   op?: MaskOp[];
 }
 
-/** Overlay color for the mask view: Gruvbox red, like a rubylith. */
-export const MASK_TINT: [number, number, number] = [204, 36, 29];
-
 /** What a brush component's strokes do. */
 export type BrushTool = 'paint' | 'erase';
 
@@ -81,16 +78,46 @@ export interface ToolState {
   size: number;
   /** 1 = crisp edge, 0 = soft all the way in. */
   hardness: number;
-  /** Lay the mask over the preview while editing. */
+  /** Show the mask over the picture while editing. */
   show: boolean;
+  /** What it is shown as, and the color it has over the picture. */
+  look: MaskLook;
+  tint: Tint;
+  /** The views and colors are open beside the apple. */
+  views: boolean;
+  /** Small brushes get a magnifier (a switch in the app's Settings). */
+  magnify: boolean;
 }
 
-export const DEFAULT_TOOL: ToolState = { tool: 'paint', size: 0.06, hardness: 0.5, show: true };
+/** A color over the picture, black and white, or the picture cut out on gray. */
+export type MaskLook = 'color' | 'bw' | 'cutout';
+
+/** The overlay's colors, Gruvbox's, in the order they are offered. */
+export const TINTS = {
+  red: [204, 36, 29],
+  green: [152, 151, 26],
+  blue: [69, 133, 136],
+  yellow: [250, 189, 47],
+} as const;
+export type Tint = keyof typeof TINTS;
+
+export const DEFAULT_TOOL: ToolState = {
+  tool: 'paint',
+  size: 0.06,
+  hardness: 0.5,
+  show: true,
+  look: 'color',
+  tint: 'red',
+  views: false,
+  magnify: false,
+};
 
 /** Settings from storage, with anything stale or broken replaced by defaults. */
 export function cleanTool(saved: unknown): ToolState {
   const t = { ...DEFAULT_TOOL, ...(saved && typeof saved === 'object' ? saved : {}) } as ToolState;
   if (t.tool !== 'paint' && t.tool !== 'erase') t.tool = 'paint';
+  if (!['color', 'bw', 'cutout'].includes(t.look)) t.look = 'color';
+  if (!(t.tint in TINTS)) t.tint = 'red';
   return t;
 }
 
@@ -483,3 +510,6 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
       return op;
   }
 }
+
+/** What each way of joining the parts above it is written as in the list. */
+export const MODE_SIGN: Record<MaskMode, string> = { add: '+', subtract: '\u2212', intersect: '\u2229' };

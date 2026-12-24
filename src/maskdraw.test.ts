@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from './fixtures/masks.json';
 import type { Mask } from './mask';
-import { cut, drawMask, drawStroke, joinStroke, type Box, type Layer } from './maskdraw';
+import { cut, drawBrightness, drawMask, drawStroke, joinStroke, type Box, type Layer } from './maskdraw';
 
 /** Half a level of 255: nothing the eye, or a rendered picture, can show. */
 const LEVEL = 0.5 / 255;
@@ -56,5 +56,12 @@ describe('masks drawn in the browser are the engine\'s', () => {
     expect(mid(180)).toBeCloseTo(0.5, 1);
     expect(mid(300)).toBeGreaterThan(0.97);
     expect(mid(20)).toBeLessThan(0.01);
+  });
+
+  it('a brightness range is read from the picture', () => {
+    const at = { x: 0, y: 0, w: 4, h: 1 };
+    const light = { w: 4, h: 1, v: [0, 102, 153, 255] };
+    expect([...drawBrightness({ low: 0.5, high: 0.7, soft: 0 }, light, at, at).v]).toEqual([0, 0, 1, 0]);
+    expect(drawBrightness({ low: 0.5, high: 0.7, soft: 0.2 }, light, at, at).v[1]).toBeCloseTo(0.5, 5);
   });
 });
