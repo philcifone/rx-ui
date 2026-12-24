@@ -260,6 +260,12 @@
   </button>
 {/snippet}
 
+{#snippet trash()}
+  <button class="icon danger" onclick={() => host.removeMaskOps(id, $state.snapshot(host.selected))} title="Remove" aria-label={several ? 'Remove the selected parts' : 'Remove this part'}>
+    <Trash2 size={17} strokeWidth={1.75} />
+  </button>
+{/snippet}
+
 {#snippet addMenu()}
   <MaskAdd
     onadd={(shape) => {
@@ -318,7 +324,7 @@
   <div class="settings scroll-well">
     {#if tool.views}
       <div class="card views">
-        <div class="segmented grow" role="radiogroup" aria-label="Show the mask as">
+        <div class="segmented looks" role="radiogroup" aria-label="Show the mask as">
           {#each LOOKS.map((l) => ({ ...l, on: tool.show && tool.look === l.id })) as { on, ...l } (l.id)}
             <button role="radio" aria-checked={on} class={{ on }} onclick={() => look({ look: l.id })}>{l.name}</button>
           {/each}
@@ -366,24 +372,23 @@
         <div class="card">{@render addMenu()}</div>
       {:else if op && active !== null}
         <div class="card">
-          <div class="row part">
-            <span class="serif grow">{several ? `${host.selected.length} parts` : SHAPE_LABEL[op.shape]}</span>
-            {#if several}
-              {@render clipboard()}
-            {:else}
-              <MaskToggle off={!!op.off || !!mask?.off} what="this part" onclick={() => host.toggleMaskOff(id, active)} />
-            {/if}
-            <button class="icon danger" onclick={() => host.removeMaskOps(id, $state.snapshot(host.selected))} title="Remove" aria-label="Remove the selected">
-              <Trash2 size={17} strokeWidth={1.75} />
-            </button>
-          </div>
           {#if several}
+            <div class="row part">
+              <span class="serif grow">{host.selected.length} parts</span>
+              {@render clipboard()}
+              {@render trash()}
+            </div>
             {@render edge(op)}
           {:else}
-            <div class="segmented" role="tablist" aria-label="Settings">
-              {#each tabs as t (t.id)}
-                <button role="tab" aria-selected={at === t.id} class={{ on: at === t.id }} onclick={() => (tab = t.id)}>{t.name}</button>
-              {/each}
+            <!-- The chip and the first tab say which part it is. -->
+            <div class="row part">
+              <div class="segmented grow" role="tablist" aria-label="Settings">
+                {#each tabs as t (t.id)}
+                  <button role="tab" aria-selected={at === t.id} class={{ on: at === t.id }} onclick={() => (tab = t.id)}>{t.name}</button>
+                {/each}
+              </div>
+              <MaskToggle off={!!op.off || !!mask?.off} what="this part" onclick={() => host.toggleMaskOff(id, active)} />
+              {@render trash()}
             </div>
             {#if at === 'own'}
               {@render ownSettings(op, active)}
@@ -544,6 +549,17 @@
   .views {
     flex-direction: row;
     flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  /* As wide as its words: beside the colors, or over them on a narrow pane. */
+  .looks {
+    flex: 1 0 auto;
+  }
+
+  .looks button {
+    padding-inline: 8px;
+    white-space: nowrap;
   }
 
   .grow {
@@ -641,13 +657,14 @@
   }
 
   .swatches {
+    flex: none;
     display: flex;
-    gap: 10px;
+    gap: 9px;
   }
 
   .swatch {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     min-height: 0;
     min-width: 0;
     padding: 0;

@@ -71,11 +71,13 @@
     visible?: Box;
     /** The stage's size, in CSS pixels. */
     stage: { w: number; h: number };
+    /** Out of sight for now: the original is being shown. */
+    hidden?: boolean;
     /** The mouse cursor the stage should show. */
     cursor?: string;
   }
 
-  let { host, rect, canvas = rect, visible = canvas, stage, cursor: cursorStyle = $bindable('default') }: Props = $props();
+  let { host, rect, canvas = rect, visible = canvas, stage, hidden = false, cursor: cursorStyle = $bindable('default') }: Props = $props();
 
   let root = $state<HTMLDivElement>();
   let paint = $state<HTMLCanvasElement>();
@@ -807,7 +809,7 @@
   };
 </script>
 
-<div class="painter" bind:this={root}>
+<div class={['painter', { hidden }]} bind:this={root}>
   <canvas bind:this={paint} class="mask" style:transform={moved}></canvas>
   <canvas bind:this={guides} aria-label="Edit the mask"></canvas>
   {#if ring}
@@ -842,6 +844,10 @@
     inset: 0;
     overflow: hidden;
     pointer-events: none;
+  }
+
+  .hidden {
+    visibility: hidden;
   }
 
   canvas {
