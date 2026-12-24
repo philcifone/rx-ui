@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-24)
 
 The mask tools, moved here from the apps and rebuilt around the real mask.
 
