@@ -18,12 +18,18 @@
     "./ShakeRow.svelte": "./src/ShakeRow.svelte",
     "./Toolbox.svelte": "./src/Toolbox.svelte",
     "./hold": "./src/hold.ts",
+    "./mask": "./src/mask.ts",
+    "./maskdraw": "./src/maskdraw.ts",
+    "./maskview": "./src/maskview.ts",
     "./pane": "./src/pane.ts",
+    "./shapes": "./src/shapes.ts",
+    "./slider": "./src/slider.ts",
     "./words": "./src/words.ts"
   },
   "files": [
     "src",
-    "!src/**/*.test.ts"
+    "!src/**/*.test.ts",
+    "!src/fixtures"
   ],
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
