@@ -45,6 +45,7 @@
     HUE_STOPS,
     TINTS,
     brushScale,
+    inUse,
     drawn,
     featherScale,
     growScale,
@@ -65,12 +66,14 @@
     type Tint,
   } from './mask';
   import { listedAs, useOf } from './lists';
+  import AddMaskKey from './AddMaskKey.svelte';
   import MaskAdd from './MaskAdd.svelte';
   import { MAX_COLORS, grayness } from './maskcolor';
   import type { MaskHost } from './maskhost';
   import { partIcon } from './maskicons';
   import MaskParts from './MaskParts.svelte';
   import MaskToggle from './MaskToggle.svelte';
+  import SliderRow from './SliderRow.svelte';
   import { OFF_PATHS } from './offpaths';
   import Slashed from './Slashed.svelte';
   import { SLIDER_STEPS } from './slider';
@@ -179,27 +182,28 @@
   set: (v: number) => void;
   done?: () => void;
   title?: string;
-  /** Its zero is in the middle, and it fills from there. */
+  /** Where it rests: a double tap goes there. */
+  home?: number;
   middle?: boolean;
 })}
-  <label class="slider">
-    <span class="lbl">{o.name}</span>
-    <input
-      type="range"
-      min="0"
-      max={o.max}
-      step="1"
-      value={o.at}
-      class={{ middle: o.middle }}
-      style:--pct="{(o.at / o.max) * 100}%"
-      style:--lo="{Math.min((o.at / o.max) * 100, 50)}%"
-      style:--hi="{Math.max((o.at / o.max) * 100, 50)}%"
-      oninput={(e) => o.set(Number(e.currentTarget.value))}
-      onchange={() => o.done?.()}
-      title={o.title}
-    />
-    <span class="val">{o.text}</span>
-  </label>
+  <SliderRow
+    name={o.name}
+    pos={o.at}
+    max={o.max}
+    defaultPos={o.home}
+    middle={o.middle}
+    value={o.text}
+    rest={o.at === o.home}
+    title={o.title}
+    oninput={o.set}
+    onchange={() => o.done?.()}
+    onreset={o.home === undefined
+      ? undefined
+      : () => {
+          o.set(o.home ?? 0);
+          o.done?.();
+        }}
+  />
 {/snippet}
 
 {#snippet original(p: Extract<MaskOp, { shape: 'color' | 'brightness' }>, i: number)}
@@ -285,14 +289,12 @@
           <X size={17} strokeWidth={1.75} />
         </button>
       </div>
-      <div class="slider">
-        <span class="lbl">Hues</span>
+      <SliderRow name="Hues">
         <BandRange span={inHand.hue} stops={HUE_STOPS} round label="Hues" disabled={gray} oninput={(hue) => band(i, { hue })} onchange={() => host.commit()} />
-      </div>
-      <div class="slider">
-        <span class="lbl">Dark to light</span>
+      </SliderRow>
+      <SliderRow name="Dark to light">
         <BandRange span={inHand.light} stops={GRAY_STOPS} label="Dark to light" oninput={(light) => band(i, { light })} onchange={() => host.commit()} />
-      </div>
+      </SliderRow>
       {#if gray}<p class="note dim">This one is gray, so only its light counts.</p>{/if}
       <p class="note dim">{p.color.length < MAX_COLORS ? 'Tap another color to add it; drag away from it to take in more like it.' : `${MAX_COLORS} colors is the most. Drag a pin to move it.`}</p>
     {:else}
@@ -319,8 +321,7 @@
       </button>
     </div>
   {:else if p.shape === 'brightness'}
-    <div class="slider">
-      <span class="lbl">Range</span>
+    <SliderRow name="Range" value="{Math.round(p.low * 100)}-{Math.round(p.high * 100)}">
       <DualRange
         lo={Math.round(p.low * 100)}
         hi={Math.round(p.high * 100)}
@@ -330,8 +331,7 @@
         oninput={(lo, hi) => host.updateMaskOp(id, i, { low: lo / 100, high: hi / 100 }, false)}
         onchange={() => host.commit()}
       />
-      <span class="val">{Math.round(p.low * 100)}-{Math.round(p.high * 100)}</span>
-    </div>
+    </SliderRow>
     {@render slider({
       name: 'Soft',
       at: Math.round(p.soft * 200),
@@ -380,6 +380,7 @@
 {#snippet edge(p: MaskOp)}
   {@render slider({
     name: 'Opacity',
+    home: 100,
     at: Math.round(opOpacity(p) * 100),
     max: 100,
     text: `${Math.round(opOpacity(p) * 100)}%`,
@@ -395,10 +396,12 @@
     done: () => host.commit(),
     title: 'Moves every edge of this part out, or in',
     middle: true,
+    home: growScale.toSlider(0),
   })}
   {#if host.maskEdges}
     {@render slider({
       name: 'Refine',
+      home: 0,
       at: refineScale.toSlider(opRefine(p)),
       max: SLIDER_STEPS,
       text: percent(opRefine(p)),
@@ -409,6 +412,7 @@
   {/if}
   {@render slider({
     name: 'Feather',
+    home: 0,
     at: featherScale.toSlider(opFeather(p)),
     max: SLIDER_STEPS,
     text: percent(opFeather(p)),
@@ -625,10 +629,7 @@
             onremove={(i) => host.removeMaskOps(id, [i])}
           />
           <div class="row tight">
-            <button class="plain add" onclick={() => (adding = !adding)} aria-expanded={adding}>
-              <Plus size={16} strokeWidth={1.75} />
-              Add mask
-            </button>
+            <AddMaskKey bind:open={adding} lit={inUse(mask)} />
             <span class="grow"></span>
             {@render clipboard()}
           </div>
@@ -746,11 +747,11 @@
     padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    --row-gap: 11px;
+    gap: var(--row-gap);
   }
 
   .row,
-  .slider,
   .views {
     display: flex;
     align-items: center;
@@ -784,38 +785,11 @@
     min-width: 0;
   }
 
-  .slider input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* Filled from the middle: out to one side, or in to the other. */
-  .middle {
-    --fill-middle: linear-gradient(to right, var(--fill-strong) var(--lo), var(--accent) var(--lo) var(--hi), var(--fill-strong) var(--hi));
-  }
-  .middle::-webkit-slider-runnable-track {
-    background: var(--fill-middle);
-  }
-  .middle::-moz-range-track {
-    background: var(--fill-middle);
-  }
-  .middle::-moz-range-progress {
-    background: none;
-  }
-
   .lbl {
     flex: none;
-    width: 6.3em;
-    font-size: 0.9rem;
-    line-height: 1.15;
-  }
-
-  .val {
-    flex: none;
-    min-width: 4.5ch;
-    text-align: right;
+    width: 6.4em;
     font-size: 0.85rem;
-    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
     color: var(--fg-dim);
   }
 
@@ -834,10 +808,6 @@
 
   .segmented button {
     gap: 6px;
-  }
-
-  .add {
-    color: var(--accent);
   }
 
   .strip {

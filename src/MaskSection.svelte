@@ -5,15 +5,16 @@
   // or adding one, opens the mask screen (MaskScreen), where they are worked
   // on. With no parts there is no mask: the step shows everywhere.
   import Copy from '@lucide/svelte/icons/copy';
-  import Plus from '@lucide/svelte/icons/plus';
   import Share from '@lucide/svelte/icons/share';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { tip } from './hold';
   import { listedAs } from './lists';
-  import { drawn, type Mask } from './mask';
+  import { drawn, inUse, type Mask } from './mask';
+  import AddMaskKey from './AddMaskKey.svelte';
   import MaskAdd from './MaskAdd.svelte';
   import type { MaskHost } from './maskhost';
   import MaskParts from './MaskParts.svelte';
+  import SliderRow from './SliderRow.svelte';
 
   interface Props {
     host: MaskHost;
@@ -60,20 +61,20 @@
 {/snippet}
 
 <section class="blend" aria-label="Opacity and mask">
-  <label class="row">
-    <span class="lbl">Opacity</span>
-    <input
-      type="range"
-      min="0"
-      max="100"
-      step="1"
-      value={Math.round(opacity * 100)}
-      style:--pct="{opacity * 100}%"
-      oninput={(e) => onopacity(Number(e.currentTarget.value) / 100)}
-      onchange={() => host.commit()}
-    />
-    <span class="val">{Math.round(opacity * 100)}%</span>
-  </label>
+  <SliderRow
+    name="Opacity"
+    pos={Math.round(opacity * 100)}
+    max={100}
+    defaultPos={100}
+    value="{Math.round(opacity * 100)}%"
+    rest={opacity === 1}
+    oninput={(v) => onopacity(v / 100)}
+    onchange={() => host.commit()}
+    onreset={() => {
+      onopacity(1);
+      host.commit();
+    }}
+  />
 
   {#if mask}
     <MaskParts
@@ -87,10 +88,7 @@
   {/if}
   {#if maskable || mask}
   <div class="row actions">
-    <button class="plain add" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding} title="Choose where this {what} shows">
-      <Plus size={16} strokeWidth={1.75} />
-      Add mask
-    </button>
+    <AddMaskKey bind:open={adding} lit={inUse(mask)} disabled={!usable} title="Add mask: choose where this {what} shows" />
     <span class="said dim" aria-live="polite">{copied}</span>
     {#if ops.length}
       <button class="icon" onclick={copy} disabled={!usable} title="Copy the whole mask" aria-label="Copy the whole mask">
@@ -126,33 +124,8 @@
     min-width: 0;
   }
 
-  .row input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .lbl {
-    flex: none;
-    width: 5.2em;
-    font-size: 0.9rem;
-    font-weight: 500;
-  }
-
-  .val {
-    flex: none;
-    min-width: 4.5ch;
-    text-align: right;
-    font-size: 0.85rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--fg-dim);
-  }
-
   .actions {
     gap: 2px;
-  }
-
-  .add {
-    color: var(--accent);
   }
 
   .said {

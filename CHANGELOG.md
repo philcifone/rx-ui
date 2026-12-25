@@ -3,7 +3,18 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-25)
+
+- **Every slider on one line:** `SliderRow.svelte`, a setting's name, slider and
+  value in one 36 px row, as photoRx's Raw toolbox has them. The value can be
+  typed (`field`), holding the name peeks at the default (`onpeek`), and an
+  explanation is behind a tiny (i) (`help`; `InfoKey.svelte` alone, for a control
+  that is not a slider). A container with a gap says it as `--row-gap`, so rows
+  follow one another without it. `MaskSection` and `MaskScreen` use it.
+- `RangeInput.svelte`: the slider, from the apps' own copies. **Delete yours.**
+  Only a finger snaps to the default now: the arrow keys could not leave it.
+- `AddMaskKey.svelte`: Add mask is a plus and the mask on a hardware key, lit
+  while the step has a mask in use. It needs `depth.css`'s `.raised.glow`.
 
 - The rest of the mask engine's parts, with their controls: **Ellipse** (in place
   of Radial), **Loop**, **Color range** (`BandRange.svelte`, `maskcolor`), a mask
