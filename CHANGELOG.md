@@ -3,6 +3,23 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased
+
+- **The crop screen,** `CropScreen.svelte`, with Crop, Straighten, Perspective and
+  guided lines, from photoRx's. It takes `host` (what `crophost` lists). Its angle and
+  tilts are `SliderRow`s, not ruler dials. The page tilts the picture itself, so an app
+  makes one picture, without the tilts, for all three. **Replaces** the apps'
+  `CropTool.svelte`, and photoRx's `GeometryTool.svelte` and `Ruler.svelte`.
+- `crop` (ratios and whole pixels) and `tilt` (the engine's tilt as a matrix, and a
+  picture moved by one). **Replaces** the same functions in the apps' `lib/canvas.ts`,
+  `lib/view.ts` and photoRx's `lib/upright.ts`.
+- `XMark.svelte`, the close cross. **Replaces** the apps' own.
+- **Arrow keys on every slider:** one value a press, ten with Shift, on the slider last
+  clicked; left and right also on the one under the mouse. A slider with several
+  positions to a value says what each reads with the new `at`, or a press may show
+  nothing. An app whose own window listener takes the arrows in the capture phase asks
+  `underMouse.active(e)` (`slider`) first.
+
 ## 0.7.0 (2026-12-25)
 
 - **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for

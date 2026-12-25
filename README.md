@@ -22,6 +22,9 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/ListBar.svelte` | The list's title bar: its name, the keys that fold and edit it, and what is smushed. |
 | `rx-ui/dragrows`, `rx-ui/dragorder` | Dragging the edited list's rows: to another place, onto a step to group the two, into a group and out of it; and the rules for where a row goes. |
 | `rx-ui/SmushLine.svelte` | The smush line: dragged down past steps to press them into one picture, up to bring them back. |
+| `rx-ui/CropScreen.svelte` | The crop screen: crop, quarter turns, straighten, perspective and guided lines. |
+| `rx-ui/crop`, `rx-ui/tilt` | A crop's ratios in whole pixels; straighten and perspective as the engine does them, as a matrix for the page. |
+| `rx-ui/XMark.svelte` | The cross that closes things. |
 | `rx-ui/AddMaskKey.svelte` | Add mask, lit while there is one in use. |
 | `rx-ui/MaskToggle.svelte`, `rx-ui/DualRange.svelte` | A mask's switch; the two-ended slider. |
 | `rx-ui/slider`, `rx-ui/scroll` | Slider scales; scrolling one box, not the page. |
@@ -33,7 +36,8 @@ a time as both apps need one. GPL-3.0-or-later.
 
 The components know nothing of an app's store: state comes in as props and
 goes out as callbacks. The mask tools share too much state for that, so they
-take one `host` with the members `rx-ui/maskhost` lists. They read the app's tokens (`--accent`, `--card`,
+take one `host` with the members `rx-ui/maskhost` lists, as the crop screen does
+(`rx-ui/crophost`). They read the app's tokens (`--accent`, `--card`,
 `--hairline`...) and its global classes (`.button`, `.icon`, `.plain`,
 `.section-label`, `.serif`, `.dim`, `.switch`, `.visually-hidden`).
 

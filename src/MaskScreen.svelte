@@ -179,6 +179,8 @@
   at: number;
   max: number;
   text: string;
+  /** What it would read at a position, where several read the same. */
+  reads?: (v: number) => string;
   set: (v: number) => void;
   done?: () => void;
   title?: string;
@@ -196,6 +198,7 @@
     chars={o.middle ? 5 : 4}
     rest={o.at === o.home}
     title={o.title}
+    at={o.reads}
     oninput={o.set}
     onchange={() => o.done?.()}
     onreset={o.home === undefined
@@ -238,6 +241,7 @@
       at: brushScale.toSlider(tool.size),
       max: SLIDER_STEPS,
       text: percent(tool.size),
+      reads: (v) => percent(brushScale.fromSlider(v)),
       set: (v) => host.setTool({ size: brushScale.fromSlider(v) }),
       title: 'Brush size ([ and ] keys)',
     })}
@@ -393,6 +397,7 @@
     at: growScale.toSlider(opGrow(p)),
     max: SLIDER_STEPS,
     text: signedPercent(opGrow(p)),
+    reads: (v) => signedPercent(growScale.fromSlider(v)),
     set: (v) => host.setOpsBlend(id, { grow: growScale.fromSlider(v) }, false),
     done: () => host.commit(),
     title: 'Moves every edge of this part out, or in',
@@ -406,6 +411,7 @@
       at: refineScale.toSlider(opRefine(p)),
       max: SLIDER_STEPS,
       text: percent(opRefine(p)),
+      reads: (v) => percent(refineScale.fromSlider(v)),
       set: (v) => host.setOpsBlend(id, { refine: refineScale.fromSlider(v) }, false),
       done: () => host.commit(),
       title: "Settles this part onto the photo's own edges, looking this far around for them",
@@ -417,6 +423,7 @@
     at: featherScale.toSlider(opFeather(p)),
     max: SLIDER_STEPS,
     text: percent(opFeather(p)),
+    reads: (v) => percent(featherScale.fromSlider(v)),
     set: (v) => host.setOpsBlend(id, { feather: featherScale.fromSlider(v) }, false),
     done: () => host.commit(),
     title: 'Softens the edge of everything in this part, painted or drawn',
