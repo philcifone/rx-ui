@@ -14,6 +14,9 @@ const paneOf = (el: Element): HTMLElement | null => {
   return box;
 };
 
+/** Air left over a card brought to the top. */
+const TOP_GAP = 8;
+
 export function revealIn(el: Element | null | undefined, smooth = true): void {
   if (!el) return;
   const box = paneOf(el);
@@ -35,4 +38,15 @@ export function keepStill(el: Element, change: () => void): void {
   flushSync();
   const box = paneOf(el);
   if (box) box.scrollTop += el.getBoundingClientRect().top - was;
+}
+
+/** Slide the pane until `el` (a card just opened) starts at its top, or as near
+ *  as the pane can scroll: at the end of a list a short card is whole on screen
+ *  before that. */
+export function toTop(el: Element | null | undefined): void {
+  const box = el && paneOf(el);
+  if (!box) return;
+  const dy = el.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_GAP;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (Math.abs(dy) > 1) box.scrollBy({ top: dy, behavior: calm ? 'auto' : 'smooth' });
 }
