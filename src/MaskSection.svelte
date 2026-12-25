@@ -1,15 +1,15 @@
 <script lang="ts">
-  // The Toolbox of a step (or a group): opacity, and the mask that decides
-  // where the result shows. The parts are only listed here; a tap on one,
-  // or adding one, opens the mask screen (MaskScreen), where they are
-  // worked on. With no parts there is no mask: the step shows everywhere.
+  // How a step (or a group) applies: its opacity, and the mask that decides
+  // where the result shows. A plain section of its card, under a hairline of
+  // its own, always in sight. The parts are only listed here; a tap on one,
+  // or adding one, opens the mask screen (MaskScreen), where they are worked
+  // on. With no parts there is no mask: the step shows everywhere.
   import Copy from '@lucide/svelte/icons/copy';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Mask } from './mask';
   import MaskAdd from './MaskAdd.svelte';
   import type { MaskHost } from './maskhost';
   import MaskParts from './MaskParts.svelte';
-  import Toolbox from './Toolbox.svelte';
 
   interface Props {
     host: MaskHost;
@@ -20,14 +20,10 @@
     onopacity: (v: number) => void;
     /** It runs, and there is a photo to show it on. */
     usable: boolean;
-    open: boolean;
-    ontoggle: () => void;
-    /** A word after the heading, as "group" on a group's. */
-    tag?: string;
     /** What it is called here: "step", "jam", "group". */
     what?: string;
   }
-  let { host, id, mask, opacity, onopacity, usable, open, ontoggle, tag, what = 'step' }: Props = $props();
+  let { host, id, mask, opacity, onopacity, usable, what = 'step' }: Props = $props();
 
   const ops = $derived(mask?.op ?? []);
   let adding = $state(false);
@@ -57,52 +53,48 @@
   />
 {/snippet}
 
-<Toolbox {open} {ontoggle} set={opacity < 1 || !!mask} {tag} holds="masks &amp; opacity">
-  <div class="body">
-    <label class="row">
-      <span class="lbl">Opacity</span>
-      <input
-        type="range"
-        min="0"
-        max="100"
-        step="1"
-        value={Math.round(opacity * 100)}
-        style:--pct="{opacity * 100}%"
-        oninput={(e) => onopacity(Number(e.currentTarget.value) / 100)}
-        onchange={() => host.commit()}
-      />
-      <span class="val">{Math.round(opacity * 100)}%</span>
-    </label>
+<section class="blend" aria-label="Opacity and mask">
+  <label class="row">
+    <span class="lbl">Opacity</span>
+    <input
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value={Math.round(opacity * 100)}
+      style:--pct="{opacity * 100}%"
+      oninput={(e) => onopacity(Number(e.currentTarget.value) / 100)}
+      onchange={() => host.commit()}
+    />
+    <span class="val">{Math.round(opacity * 100)}%</span>
+  </label>
 
-    {#if !mask}
-      <p class="dim note">No mask: the {what} shows everywhere. Start one with:</p>
-      {@render add()}
-    {:else}
-      <MaskParts
-        {mask}
-        disabled={!usable}
-        onpick={(i) => host.selectComponent(id, i)}
-        ontoggle={(i) => host.toggleMaskOff(id, i)}
-        onremove={(i) => host.removeMaskOps(id, [i])}
-      />
-      <div class="row actions">
-        <button class="plain add" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding || !ops.length}>
-          <Plus size={16} strokeWidth={1.75} />
-          Add mask
-        </button>
-        <span class="said dim" aria-live="polite">{copied}</span>
-        <button class="icon" onclick={copy} disabled={!usable || !ops.length} title="Copy the whole mask" aria-label="Copy the whole mask">
-          <Copy size={17} strokeWidth={1.75} />
-        </button>
-      </div>
-      {#if adding || !ops.length}{@render add()}{/if}
+  {#if mask}
+    <MaskParts
+      {mask}
+      disabled={!usable}
+      onpick={(i) => host.selectComponent(id, i)}
+      ontoggle={(i) => host.toggleMaskOff(id, i)}
+      onremove={(i) => host.removeMaskOps(id, [i])}
+    />
+  {/if}
+  <div class="row actions">
+    <button class="plain add" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding} title="Choose where this {what} shows">
+      <Plus size={16} strokeWidth={1.75} />
+      Add mask
+    </button>
+    <span class="said dim" aria-live="polite">{copied}</span>
+    {#if ops.length}
+      <button class="icon" onclick={copy} disabled={!usable} title="Copy the whole mask" aria-label="Copy the whole mask">
+        <Copy size={17} strokeWidth={1.75} />
+      </button>
     {/if}
   </div>
-</Toolbox>
+  {#if adding}{@render add()}{/if}
+</section>
 
 <style>
-  /* What the Toolbox holds, under a hairline of its own (Toolbox says why). */
-  .body {
+  .blend {
     border-top: var(--hairline);
     padding: 12px 0;
     display: flex;
@@ -136,11 +128,6 @@
     font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
     color: var(--fg-dim);
-  }
-
-  .note {
-    margin: 0;
-    font-size: 0.8rem;
   }
 
   .actions {

@@ -2,11 +2,11 @@
   // What a mask can be made of, in three groups, and Paste while there is
   // something to paste.
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
-  import { SHAPE_LABEL, type MaskShape } from './mask';
+  import { SHAPE_LABEL, type NewShape } from './mask';
   import { SHAPE_GROUPS, SHAPE_ICON } from './maskicons';
 
   interface Props {
-    onadd: (shape: MaskShape) => void;
+    onadd: (shape: NewShape) => void;
     onpaste: () => void;
     /** How many parts are waiting to be pasted. */
     copied: number;

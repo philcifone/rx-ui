@@ -3,7 +3,7 @@
 // what is here and ask for changes; the app keeps the setlist, its history,
 // and what a mask belongs to (a step, or a group).
 
-import type { Mask, MaskKind, MaskOp, MaskShape, Stroke, ToolState } from './mask';
+import type { Mask, MaskKind, MaskOp, NewShape, Stroke, ToolState } from './mask';
 import type { Light } from './maskdraw';
 
 export interface MaskHost {
@@ -16,7 +16,7 @@ export interface MaskHost {
   readonly selected: number[];
   selectComponent(id: string, index: number): void;
   toggleSelected(id: string, index: number): void;
-  addComponent(id: string, shape: MaskShape): void;
+  addComponent(id: string, shape: NewShape): void;
   stopMasking(): void;
 
   /** Changes; `commit` false while a finger is still down. */

@@ -2,7 +2,7 @@
   // A group of the user's own: its cards on a green-tinted panel, under a
   // header with its name, a fold, and one switch that leaves all of it out
   // of the render. Below the cards, on a deeper green so it is not read as
-  // the last card's, the group's Toolbox (how it blends as one) and
+  // the last card's, how the group blends as one (MaskSection) and
   // Ungroup. A list item: it goes in the list of cards.
   import type { Snippet } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -27,10 +27,11 @@
     badge?: Snippet;
     /** The cards, each in an <li>. */
     children: Snippet;
-    toolbox: Snippet;
+    /** How it blends as one: its opacity and mask. */
+    blend: Snippet;
   }
 
-  let { noun, name, num = '', size, open, onfold, off, onswitch, opacity, onungroup, badge, children, toolbox }: Props = $props();
+  let { noun, name, num = '', size, open, onfold, off, onswitch, opacity, onungroup, badge, children, blend }: Props = $props();
 </script>
 
 <li class={['panel', { off }]} aria-label="Group {name}{num}">
@@ -51,7 +52,7 @@
   {#if open}
     <ol class="inner">{@render children()}</ol>
     <div class="tools">
-      {@render toolbox()}
+      {@render blend()}
       <div class="gfoot">
         <span class="grow"></span>
         <button class="plain" onclick={onungroup} title="Keep the {noun.many}, drop the group">Ungroup</button>
@@ -171,8 +172,8 @@
     --hairline: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   }
 
-  /* The Toolbox is first on its card: no rule above it. */
-  .tools :global(.toolbox) {
+  /* It is first on its card: no rule above it. */
+  .tools :global(.blend) {
     border-top: none;
   }
 

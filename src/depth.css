@@ -278,6 +278,34 @@ dialog {
   box-shadow: var(--lip-shade-up);
 }
 
+/* A pane that is all one color, the well's floor, from its handle down: put
+   .one-pane on the pane itself. No edge crosses it where the scrolling part
+   starts. The cards pass under the handle or a tool's header with a short
+   fade in place of the shade. An app that leaves the class out keeps the
+   lighter bars and their shade. A header or bar in it takes its color from
+   --pane, if it is set. */
+.one-pane {
+  --pane: color-mix(in srgb, var(--track) var(--track-ink), var(--bg));
+  --pane-fade: 10px;
+  --under: var(--pane);
+  background: var(--pane);
+}
+.one-pane .scroll-well {
+  --under: var(--pane);
+  background: var(--pane);
+}
+.one-pane .lip::after,
+.one-pane .well-frame::before {
+  height: var(--pane-fade);
+  background: linear-gradient(var(--pane), transparent);
+  box-shadow: none;
+}
+.one-pane .lip-up::after {
+  height: var(--pane-fade);
+  background: linear-gradient(transparent, var(--pane));
+  box-shadow: none;
+}
+
 /* Text fields: a shallow well, its floor the tracks'. */
 :root {
   --field:

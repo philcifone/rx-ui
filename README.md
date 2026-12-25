@@ -9,12 +9,12 @@ a time as both apps need one. GPL-3.0-or-later.
 | Import | What |
 |---|---|
 | `rx-ui/depth.css` | The family's depth: raised surfaces, wells, scrolling areas, domed keys and tabs. Import it after the app's own `app.css`, whose colors it reads; the app's differences go in a file after it. |
-| `rx-ui/Toolbox.svelte` | A card's folded Toolbox: the heading, what it holds, the in-use dot. |
+| `rx-ui/Toolbox.svelte` | A card's folded Toolbox (glitchRx's): the heading, what it holds, the in-use dot. |
 | `rx-ui/EditBar.svelte` | The bar at the foot of the list being edited: select all, Group, Smush and its menu, Done, duplicate, remove. |
-| `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, Toolbox card and Ungroup. |
-| `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the green Done key. |
+| `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, how it blends as one, and Ungroup. |
+| `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the Done key, a green check on a gray key. |
 | `rx-ui/Handle.svelte`, `rx-ui/pane` | The grabber on a phone's bottom pane: drag or tap it between pulled up, resting and down; and the rules for where it settles. |
-| `rx-ui/MaskScreen.svelte`, `rx-ui/MaskPainter.svelte`, `rx-ui/MaskSection.svelte` | Masks: the screen a mask is worked on, the tools on the photo, and the list in a step's Toolbox. All three take the app's store as `host` (`rx-ui/maskhost` says what it must have). |
+| `rx-ui/MaskScreen.svelte`, `rx-ui/MaskPainter.svelte`, `rx-ui/MaskSection.svelte` | Masks: the screen a mask is worked on, the tools on the photo, and a card's section with its opacity and list of parts. All three take the app's store as `host` (`rx-ui/maskhost` says what it must have). |
 | `rx-ui/mask`, `rx-ui/shapes` | A mask's types, its list's rules, and the geometry of its handles. |
 | `rx-ui/maskdraw`, `rx-ui/maskview` | A mask drawn in the browser with the engine's own math, and kept part by part so a stroke redraws only what it touches. |
 | `rx-ui/MaskToggle.svelte`, `rx-ui/DualRange.svelte` | A mask's switch; the two-ended slider. |

@@ -181,7 +181,7 @@
     gap: 4px;
     padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
     margin-top: auto;
-    --under: var(--bg);
+    --under: var(--pane, var(--bg));
     z-index: 2;
   }
 
@@ -254,7 +254,7 @@
     margin-left: 2px;
   }
 
-  .tight :global(.done) {
+  .tight :global(.button.done.foot) {
     padding-left: 9px;
     padding-right: 9px;
   }
