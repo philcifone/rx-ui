@@ -162,7 +162,7 @@
     justify-self: start;
     width: max-content;
     min-width: min-content;
-    max-width: 6.4em;
+    max-width: 7em; /* one long word may be wider */
     line-height: 1.15;
     color: var(--fg-dim);
   }
