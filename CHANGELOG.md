@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.7.0 (2026-12-25)
 
 - **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for
   the list) with its rules in `dragorder`. A finger holds a row for 0.2 s and it
@@ -22,8 +22,9 @@ before 1.0, a change that breaks an import bumps the middle number.
   folds to its header, and they open again as they were.
 - `SliderRow`'s `title` shows on the name too, in place of `help`, for a setting that
   has no (i).
-- `scroll`'s `keepStill`: a card tapped open stays where it is while the others fold
-  (glitchRx opens one step's card at a time).
+- `scroll`'s `keepStill` and `toTop`: a card tapped open stays where it is while the
+  others fold, then slides to the top of its pane (glitchRx opens one step's card at a
+  time).
 - `MaskToggle` is a hardware key, its mask lit while the mask is used, in place of the
   green chip.
 - `ListBar`'s Edit key no longer says that holding a step leaves Edit mode.
