@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",

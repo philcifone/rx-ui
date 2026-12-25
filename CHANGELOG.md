@@ -3,6 +3,28 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.6.0 (unreleased)
+
+- The rest of the mask engine's parts, with their controls: **Ellipse** (in place
+  of Radial), **Loop**, **Color range** (`BandRange.svelte`, `maskcolor`), a mask
+  from a **Collage piece**, **Grow**, **Flow** and **pen pressure**.
+- **Masks:** `MaskList.svelte`, the setlist's named masks as a card over the
+  steps. A mask is saved to it from its section or its screen, used by any step,
+  changed for all of them, or made a quick mask again. `lists` has the rules
+  (`saveMask`, `quickMask`, `useOf`, `usable`), and `dropUnused` also gives back
+  each mask's new `number`.
+- `MaskAdd.svelte`: two rows of icon keys, drawn and found, then masks and pieces
+  when there are any. `MaskThumb.svelte`: what a mask covers, small.
+- **The app's store (`maskhost`) changes.** `maskLight` is gone. New:
+  `maskLists`, `maskPictures` (the photo as the step gets it and as the original,
+  small), `maskCanvas` (optional), `colorPin`, `maskTarget.number` and `.listed`,
+  `grow` in `setOpsBlend`, `maskUsers`, `saveMask`, `quickMask`, `editMask`,
+  `newMask`, `renameMask`, `removeMask`. `addComponent` and `cutPiece` take a
+  `Start`: a shape, or the mask or piece to use.
+- `drawMask` and `MaskView` take what a mask reads (`Reads`): the lists, the
+  pictures and the refined edges.
+- `just fixtures` writes `src/fixtures/parts.json` with the engine itself.
+
 ## 0.5.0 (2026-12-25)
 
 - Collage's controls: `CollageCard.svelte` (in the step's card: Cuts, then
