@@ -9,8 +9,13 @@ import type { Light } from './maskdraw';
 export interface MaskHost {
   /** What is being edited: a step's or a group's id, or null. */
   readonly masking: string | null;
-  /** Its mask, and what the screen calls it ("Exposure"). */
-  readonly maskTarget: { mask?: Mask; name: string } | null;
+  /**
+   * Its mask, and what the screen calls it ("Exposure"). `label` is what is
+   * being drawn, when that is not a mask: "Cutout", a Collage's outline. An
+   * outline is a named mask in the setlist's list (lists.ts), so an app gives
+   * it an id of its own, and removing its last part leaves it there, empty.
+   */
+  readonly maskTarget: { mask?: Mask; name: string; label?: string } | null;
   /** The part being edited, and every part selected (that one included). */
   readonly activeOp: number | null;
   readonly selected: number[];
@@ -51,6 +56,8 @@ export interface MaskHost {
   readonly revision: number;
   readonly imageRevision: number;
   /** The picture's brightness as it reaches the step, lying over what is
-   *  shown of it; null until it is there. Only a brightness part needs it. */
+   *  shown of it; null until it is there. Only a brightness part needs it. A
+   *  named mask, an outline too, reads the original photo instead, before any
+   *  step: the engine does. */
   readonly maskLight: Light | null;
 }

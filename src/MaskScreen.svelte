@@ -61,6 +61,8 @@
 
   const id = $derived(host.masking ?? '');
   const mask = $derived(host.maskTarget?.mask);
+  /** A mask, or a Collage's outline. */
+  const label = $derived(host.maskTarget?.label ?? 'Mask');
   const ops = $derived(mask?.op ?? []);
   const active = $derived(host.activeOp);
   const op = $derived(active === null ? null : (ops[active] ?? null));
@@ -86,11 +88,11 @@
   ];
   // A lone part has nothing to limit.
   const kinds = $derived<MaskKind[]>(ops.length > 1 ? ['in', 'out', 'intersect'] : ['in', 'out']);
-  const KIND_TITLE: Record<MaskKind, string> = {
-    in: 'The step shows here',
-    out: 'The step is kept away from here',
-    intersect: 'The mask above it, only where this is too',
-  };
+  const KIND_TITLE = $derived<Record<MaskKind, string>>({
+    in: host.maskTarget?.label ? 'This is part of it' : 'The step shows here',
+    out: host.maskTarget?.label ? 'This is left out of it' : 'The step is kept away from here',
+    intersect: 'What is above it, only where this is too',
+  });
   const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
 
   const picked = $derived(op?.shape === 'path' && host.penPoint !== null ? (op.points[host.penPoint] ?? null) : null);
@@ -270,9 +272,9 @@
   />
 {/snippet}
 
-<div class={['screen', { sheet }]} role="group" aria-label="Mask">
+<div class={['screen', { sheet }]} role="group" aria-label={label}>
   <div class="head lip">
-    <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
+    <h3 class="title serif"><span class="dim">{label}:</span> {host.maskTarget?.name ?? ''}</h3>
     <button
       class="icon"
       onclick={() => host.setTool({ show: !tool.show })}
@@ -291,7 +293,7 @@
     >
       <ChevronDown size={17} strokeWidth={1.75} />
     </button>
-    <DoneKey title="Done with the mask (Enter)" onclick={() => host.stopMasking()} />
+    <DoneKey title="Done with the {label.toLowerCase()} (Enter)" onclick={() => host.stopMasking()} />
   </div>
 
   <div class="settings scroll-well">

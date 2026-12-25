@@ -3,6 +3,17 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased (0.5.0)
+
+- Collage's controls: `CollageStage.svelte` (its copies on the photo, with
+  their frame, handles and keys), `CollageScreen.svelte` (the copies in the
+  panel) and `CollageRow.svelte` (in the step's card). The app's store has the
+  members of `collagehost`. The outline is drawn with the mask tools:
+  `maskTarget` may give a `label`, which the screen shows for "Mask".
+- `collage`: where a copy lands, and what a drag makes of it.
+- `lists`: the types of a setlist's named masks and pieces, and every change
+  to those lists. Replaces glitchRx's `lists.ts`.
+
 ## 0.4.0 (2026-12-24)
 
 - `MaskSection.svelte` is a plain section of the card, no longer inside a
