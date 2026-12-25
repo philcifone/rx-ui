@@ -28,7 +28,7 @@
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
   import GripHorizontal from '@lucide/svelte/icons/grip-horizontal';
-  import { EdgeScroll } from './edgescroll';
+  import { EdgeScroll, showing } from './edgescroll';
   import { count, type Noun } from './words';
 
   /** What it needs of the app: both apps' stores are one as they are. */
@@ -76,7 +76,7 @@
     touch: boolean;
   } | null>(null);
   /** How long a finger holds the handle before the line moves. */
-  const HOLD_MS = 250;
+  const HOLD_MS = 150;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   /** Blocks the line has passed (down), or -1: past the title bar (up). */
   let passed = $state(0);
@@ -135,6 +135,8 @@
     // The main button only: a right click's menu takes the release, which
     // left the line loose, on top of the first card.
     if (e.button !== 0) return;
+    // Another finger, while one has the line.
+    if (drag) return;
     const touch = e.pointerType === 'touch';
     // A mouse would select text; a finger must be left to scroll.
     if (!touch) e.preventDefault();
@@ -170,7 +172,8 @@
     const moved = (e: TouchEvent) => {
       if (!drag?.live) return;
       if (e.cancelable) e.preventDefault();
-      const t = e.touches[0];
+      // The finger on the handle, not one resting elsewhere on the screen.
+      const t = e.targetTouches[0];
       if (t) follow(t.clientY);
     };
     const ended = () => {
@@ -183,6 +186,8 @@
       node.removeEventListener('touchmove', moved);
       node.removeEventListener('touchend', ended);
       node.removeEventListener('touchcancel', ended);
+      // Gone under the finger (another photo, say): nothing will say it let go.
+      if (drag) cancel();
     };
   }
 
@@ -218,21 +223,31 @@
   // The list scrolls once the line has sat at its edge a moment.
   const edge = new EdgeScroll();
 
+  /** How far inside the pane's edges the line stays, so its handle shows. */
+  const INSET = 20;
+
   // Each frame: scroll at the edges, then draw the line where the finger
   // holds it and see what it has passed. The line is placed from the
   // finger and its home as they are on screen now, never from a running
   // sum, so no scroll (ours or the browser's) can leave it behind. A finger
   // above the line's ceiling leaves it (and the list) still there, and has
-  // it again on its way back down.
+  // it again on its way back down. A finger past the pane leaves the line at
+  // the pane's edge, in sight, and the list scrolls all the way: up to its
+  // top, down to its last card.
   function tick() {
     if (!drag?.live || !home) return;
-    const held = drag.y - drag.grip;
+    const finger = drag.y - drag.grip;
+    let held = finger;
     const p = pane();
-    if (held < homeMid() + ceiling()) edge.reset();
-    else if (p && drag.moved) {
-      // Past the last card there is only the room the folded cards left.
-      const last = children().at(-1)?.getBoundingClientRect().bottom ?? 0;
-      edge.step(p, held, { down: last > Math.min(p.getBoundingClientRect().bottom, window.innerHeight) - 72 });
+    if (p) {
+      const { top, bottom } = showing(p);
+      held = Math.max(top + INSET, Math.min(bottom - INSET, finger));
+      if (!drag.moved || (finger >= top && held < homeMid() + ceiling())) edge.reset();
+      else {
+        // Past the last card there is only the room the folded cards left.
+        const last = children().at(-1)?.getBoundingClientRect().bottom ?? 0;
+        edge.step(p, finger, { down: last > bottom - 72 });
+      }
     }
     offset = Math.max(ceiling(), held - homeMid());
     const line = homeMid() + offset;

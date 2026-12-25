@@ -19,6 +19,12 @@ before 1.0, a change that breaks an import bumps the middle number.
   positions to a value says what each reads with the new `at`, or a press may show
   nothing. An app whose own window listener takes the arrows in the capture phase asks
   `underMouse.active(e)` (`slider`) first.
+- The smush line dragged past its pane stays at the pane's edge, in sight, and the
+  list scrolls all the way up. It stopped with the line hidden above the pane, where
+  moving the finger scrolled the list and not the line.
+- The line follows the finger on its handle, not another one resting on the screen.
+- A finger holds the line 0.15 s before it moves, not 0.25.
+- `edgescroll` has `showing`, what shows of a pane.
 
 ## 0.7.0 (2026-12-25)
 
