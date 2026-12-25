@@ -3,6 +3,11 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.6.1 (unreleased)
+
+- A key whose icon is its light (`.raised.glow`) is a dim green while off, not
+  gray, which read as a key that cannot be used. Gray is for `:disabled` alone.
+
 ## 0.6.0 (2026-12-25)
 
 - **Every slider on one line:** `SliderRow.svelte`, a setting's name, slider and
