@@ -20,11 +20,10 @@
   // `article > .body`, a group (GroupPanel's or the app's own) as an `li` with
   // `.inner` and `.tools` or `.gfoot`, and `.none` for an empty list's words.
   //
-  // On touch the line moves only after a short hold: a swipe that starts
-  // on the handle scrolls the list as any other (the handle lets the
-  // browser pan until the hold), and a tap still opens the menu. Once
-  // held, touchmove's default is prevented, so the page stays put. A
-  // mouse or pen drags at once.
+  // The handle takes a finger at once, as it does a mouse: a swipe that starts
+  // on it moves the line, never the list, and a tap still opens the menu. It
+  // had a short hold first, but a finger that moved before that was up
+  // scrolled the list instead.
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
   import GripHorizontal from '@lucide/svelte/icons/grip-horizontal';
@@ -62,8 +61,7 @@
 
   let home = $state<HTMLDivElement>();
   /**
-   * `live`: the line follows the finger (at once for a mouse, after the
-   * hold on touch). `grip`: how far below the line the finger held it, so
+   * `live`: the line follows the finger. `grip`: how far below the line the finger held it, so
    * the line stays that far above the finger whatever scrolls.
    */
   let drag = $state<{
@@ -75,9 +73,6 @@
     live: boolean;
     touch: boolean;
   } | null>(null);
-  /** How long a finger holds the handle before the line moves. */
-  const HOLD_MS = 150;
-  let holdTimer: ReturnType<typeof setTimeout> | undefined;
   /** Blocks the line has passed (down), or -1: past the title bar (up). */
   let passed = $state(0);
   let menu = $state(false);
@@ -138,18 +133,17 @@
     // Another finger, while one has the line.
     if (drag) return;
     const touch = e.pointerType === 'touch';
-    // A mouse would select text; a finger must be left to scroll.
+    // A mouse would select text; a finger's tap must still become a click.
     if (!touch) e.preventDefault();
     menu = false;
     drag = { id: e.pointerId, y0: e.clientY, y: e.clientY, grip: 0, moved: false, live: false, touch };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', lost);
-    if (touch) holdTimer = setTimeout(arm, HOLD_MS);
-    else arm();
+    arm();
   }
 
-  /** The hold is done (or a mouse took it): the line follows from here. */
+  /** The line follows from here. */
   function arm() {
     if (!drag || !home) return;
     drag.live = true;
@@ -202,19 +196,13 @@
   function follow(y: number) {
     if (!drag) return;
     drag.y = y;
-    if (!drag.live) {
-      // Moving before the hold is a scroll: let it go.
-      if (Math.abs(drag.y - drag.y0) > 8) cancel();
-      return;
-    }
     if (!drag.moved && Math.abs(drag.y - drag.y0) > 6) {
       drag.moved = true;
       fold(true);
     }
   }
 
-  /** A pointercancel: before the hold, the browser is scrolling, so let go;
-   *  a live touch carries on by its touch events (see holdStill). */
+  /** A pointercancel: a touch carries on by its touch events (see holdStill). */
   function lost(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     if (!(drag.live && drag.touch)) cancel();
@@ -278,7 +266,6 @@
   }
 
   function stop() {
-    clearTimeout(holdTimer);
     cancelAnimationFrame(raf);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', release);
@@ -461,12 +448,12 @@
     color: var(--accent);
     font-size: 0.78rem;
     font-weight: 500;
-    /* The browser may pan until the hold arms the line (see holdStill). */
-    touch-action: pan-y;
+    /* The finger moves the line, never the list. */
+    touch-action: none;
     cursor: grab;
     -webkit-user-select: none;
     user-select: none;
-    /* No iOS callout on the hold. */
+    /* No iOS callout on a long press. */
     -webkit-touch-callout: none;
   }
   .handle:not(.primary) {
