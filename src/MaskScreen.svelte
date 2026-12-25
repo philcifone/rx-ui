@@ -10,6 +10,9 @@
   // tabs, always one tap away. A part with no settings of its own has no
   // tabs. Desktop: the list on top and all of a part's settings under it.
   //
+  // In a card (`inline`, a Collage's): the parts and the chosen one's settings
+  // as on a phone, without the header or a panel of their own.
+  //
   // A hold on a part (or a shift-click) selects several: opacity and feather
   // then set all of them, and copy, cut and remove take them together.
   import Apple from '@lucide/svelte/icons/apple';
@@ -56,8 +59,10 @@
     host: MaskHost;
     /** In a phone's bottom sheet. */
     sheet?: boolean;
+    /** In a step's card. */
+    inline?: boolean;
   }
-  let { host, sheet = false }: Props = $props();
+  let { host, sheet = false, inline = false }: Props = $props();
 
   const id = $derived(host.masking ?? '');
   const mask = $derived(host.maskTarget?.mask);
@@ -270,7 +275,8 @@
   />
 {/snippet}
 
-<div class={['screen', { sheet }]} role="group" aria-label="Mask">
+<div class={['screen', { sheet, inline }]} role="group" aria-label="Mask">
+  {#if !inline}
   <div class="head lip">
     <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
     <button
@@ -293,9 +299,10 @@
     </button>
     <DoneKey title="Done with the mask (Enter)" onclick={() => host.stopMasking()} />
   </div>
+  {/if}
 
-  <div class="settings scroll-well">
-    {#if tool.views}
+  <div class={['settings', { 'scroll-well': !inline }]}>
+    {#if tool.views && !inline}
       <div class="card views">
         <div class="segmented looks" role="radiogroup" aria-label="Show the mask as">
           {#each LOOKS.map((l) => ({ ...l, on: tool.show && tool.look === l.id })) as { on, ...l } (l.id)}
@@ -318,7 +325,7 @@
       </div>
     {/if}
 
-    {#if sheet}
+    {#if sheet || inline}
       <div class="strip" bind:this={strip} aria-label="Mask parts">
         {#each ops.map((p) => ({ p, Icon: SHAPE_ICON[p.shape] })) as { p, Icon }, i (i)}
           <button
@@ -483,6 +490,25 @@
     flex-direction: column;
     gap: 10px;
     padding: 14px var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));
+  }
+
+  /* In a card: its own parts, one under another. */
+  .inline,
+  .inline .settings {
+    display: contents;
+  }
+  .inline::after {
+    display: none;
+  }
+  .inline .card {
+    --under: var(--card);
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .inline .strip {
+    margin: -4px -14px;
+    padding: 4px 14px 9px;
   }
 
   .card {

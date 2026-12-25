@@ -1,0 +1,284 @@
+<script lang="ts">
+  // A Collage step's controls, in its card. Two keys whose icons are their
+  // lights: Cut, then Move, which comes beside it once there is something to
+  // move. Leaving Cut (its key again, or Done) turns Move on; leaving Move
+  // turns both off, and the photo is a photo again.
+  //
+  // Cut: a key for each mask tool, each press of which starts another piece;
+  // the pieces; and the mask tools for the one in hand. Move: a tile for each
+  // copy, in the order they lie (the last on top), dragged into another order,
+  // and what can be done with the one in hand.
+  //
+  // A tile is picked up by dragging it sideways, or by holding it; a drag up or
+  // down scrolls the panel. While one is in the air the others make room, and
+  // the pile changes once, when it is put down.
+  import Flip from '@lucide/svelte/icons/carets-to-axis-dashed-vertical';
+  import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
+  import CopyPlus from '@lucide/svelte/icons/copy-plus';
+  import Move from '@lucide/svelte/icons/move';
+  import Scissors from '@lucide/svelte/icons/scissors';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import type { Attachment } from 'svelte/attachments';
+  import { addCopy, canAdd, flipCopy, moveCopy, removeCopy } from './collage';
+  import type { CollageHost, CollageMode, PieceShown } from './collagehost';
+  import { tip } from './hold';
+  import { SHAPE_LABEL } from './mask';
+  import type { MaskHost } from './maskhost';
+  import { SHAPES, SHAPE_ICON } from './maskicons';
+  import MaskScreen from './MaskScreen.svelte';
+
+  interface Props {
+    host: CollageHost & MaskHost;
+    /** The step. */
+    id: string;
+    disabled?: boolean;
+  }
+  let { host, id, disabled = false }: Props = $props();
+
+  const mode = $derived(host.collage?.id === id ? host.collage.mode : null);
+  const some = $derived(host.hasPieces(id));
+  const KEYS: { mode: CollageMode; name: string; Icon: typeof Move }[] = [
+    { mode: 'cut', name: 'Cut', Icon: Scissors },
+    { mode: 'move', name: 'Move', Icon: Move },
+  ];
+  const press = (m: CollageMode) => (mode === m ? host.stopCollage() : host.startCollage(id, m));
+
+  /** Starting brings the card to the top of the panel: it needs the room. */
+  let root = $state<HTMLElement>();
+  const works = $derived(mode !== null);
+  $effect(() => {
+    if (works) root?.closest('article')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+
+  const pile = $derived(mode === 'move' ? host.pile : []);
+  const cutOf = (p: PieceShown | undefined) => (p?.cut && p.cut !== 'empty' ? p.cut : null);
+
+  // -- Putting the tiles in another order ----------------------------------------
+
+  const HOLD_MS = 300;
+  const SLOP = 6;
+  let tiles = $state<HTMLElement>();
+  /** The tile in the air, the place it would go to, and how far it is moved. */
+  let air = $state<{ from: number; to: number; dx: number; dy: number } | null>(null);
+  /** Where every tile lies while none is in the air. */
+  let places: { x: number; y: number }[] = [];
+  let finger: { id: number; i: number; x: number; y: number; timer: number } | null = null;
+  /** The click after a drag is not a tap. */
+  let dragged = false;
+
+  function pickUp(node: HTMLElement) {
+    if (!finger || air || pile.length < 2) return;
+    clearTimeout(finger.timer);
+    places = Array.from(tiles!.querySelectorAll<HTMLElement>('.tile')).map((t) => ({
+      x: t.offsetLeft + t.offsetWidth / 2,
+      y: t.offsetTop + t.offsetHeight / 2,
+    }));
+    dragged = true;
+    node.setPointerCapture(finger.id);
+    air = { from: finger.i, to: finger.i, dx: 0, dy: 0 };
+  }
+
+  function down(e: PointerEvent, i: number) {
+    if (e.button !== 0 || !e.isPrimary) return;
+    dragged = false;
+    const node = e.currentTarget as HTMLElement;
+    finger = { id: e.pointerId, i, x: e.clientX, y: e.clientY, timer: window.setTimeout(() => pickUp(node), HOLD_MS) };
+  }
+
+  function move(e: PointerEvent) {
+    if (!finger || e.pointerId !== finger.id) return;
+    const [dx, dy] = [e.clientX - finger.x, e.clientY - finger.y];
+    if (!air) {
+      if (Math.hypot(dx, dy) < SLOP) return;
+      clearTimeout(finger.timer);
+      // Up or down is the panel's to scroll, for a finger.
+      if (e.pointerType !== 'mouse' && Math.abs(dy) > Math.abs(dx)) return void (finger = null);
+      pickUp(e.currentTarget as HTMLElement);
+    }
+    if (!air) return;
+    const at = places[air.from];
+    const far = places.map((p) => Math.hypot(p.x - at.x - dx, p.y - at.y - dy));
+    air = { ...air, dx, dy, to: far.indexOf(Math.min(...far)) };
+  }
+
+  function end(put: boolean) {
+    if (finger) clearTimeout(finger.timer);
+    finger = null;
+    const a = air;
+    air = null;
+    if (a && put) moveCopy(host, a.from, a.to);
+  }
+
+  /** The place tile `i` has now, and how far that is from its own. */
+  function slot(i: number): number {
+    if (!air) return i;
+    if (i === air.from) return air.to;
+    if (i > air.from && i <= air.to) return i - 1;
+    if (i < air.from && i >= air.to) return i + 1;
+    return i;
+  }
+  function shift(i: number): string | null {
+    if (!air) return null;
+    if (i === air.from) return `${air.dx}px ${air.dy}px`;
+    const [p, q] = [places[i], places[slot(i)]];
+    return p && q ? `${q.x - p.x}px ${q.y - p.y}px` : null;
+  }
+
+  /** With a tile in the air the finger no longer scrolls: only a listener that
+   *  may cancel can say so. */
+  const stay: Attachment<HTMLElement> = (node) => {
+    const hold = (e: TouchEvent) => air && e.cancelable && e.preventDefault();
+    node.addEventListener('touchmove', hold, { passive: false });
+    return () => node.removeEventListener('touchmove', hold);
+  };
+</script>
+
+{#snippet thumb(p: PieceShown | undefined, turn = '')}
+  <span class="thumb">{#if cutOf(p)}<img src={cutOf(p)?.url} alt="" draggable="false" style:transform={turn} />{/if}</span>
+{/snippet}
+
+<div class="modes" bind:this={root} role="group" aria-label="Collage">
+  {#each KEYS as { mode: m, name, Icon } (m)}
+    {#if m === 'cut' || some}
+      <button class={['raised glow', { lit: mode === m }]} aria-pressed={mode === m} aria-label={name} title={name} {disabled} onclick={() => press(m)}>
+        <Icon size={20} strokeWidth={1.75} />
+      </button>
+    {/if}
+  {/each}
+</div>
+
+{#if mode === 'cut'}
+  <div class="tools" role="group" aria-label="Cut with">
+    {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
+      <button class="button" onclick={() => host.cutPiece(shape)} title={SHAPE_LABEL[shape]} aria-label={SHAPE_LABEL[shape]} {@attach tip}>
+        <Icon size={18} strokeWidth={1.75} />
+      </button>
+    {/each}
+    {#if host.maskClipboard.length}
+      <button class="button" onclick={() => host.pastePiece()} title="Paste the copied mask" aria-label="Paste the copied mask" {@attach tip}>
+        <ClipboardPaste size={18} strokeWidth={1.75} />
+      </button>
+    {/if}
+  </div>
+  {#if host.collagePieces.length}
+    <div class="tiles" role="group" aria-label="Pieces">
+      {#each host.collagePieces as p, i (i)}
+        <button class={['button tile', { on: i === host.activePiece }]} aria-pressed={i === host.activePiece} aria-label="Piece {i + 1}" onclick={() => host.pickPiece(i)}>
+          {@render thumb(p)}
+          {i + 1}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if host.activePiece !== null}{#key host.activePiece}<MaskScreen {host} inline />{/key}{/if}
+{:else if mode === 'move'}
+  <div class={['tiles', { sorting: air }]} bind:this={tiles} role="group" aria-label="Copies, the last on top" {@attach stay}>
+    {#each pile as c, i (i)}
+      <button
+        class={['button tile', { on: i === host.activeCopy, air: air?.from === i }]}
+        style:translate={shift(i)}
+        aria-pressed={i === host.activeCopy}
+        aria-label="Copy {i + 1}"
+        title="Drag to put it above or below the others"
+        onpointerdown={(e) => down(e, i)}
+        onpointermove={move}
+        onpointerup={() => end(true)}
+        onpointercancel={() => end(false)}
+        oncontextmenu={(e) => e.preventDefault()}
+        onclick={() => !dragged && (host.activeCopy = i)}
+      >
+        {@render thumb(host.collagePieces.find((p) => p.n === c.piece), `rotate(${c.angle ?? 0}deg) scaleX(${c.flip ? -1 : 1})`)}
+        {slot(i) + 1}
+      </button>
+    {/each}
+  </div>
+  <div class="tools" role="group" aria-label="The copy in hand">
+    <button class="button" onclick={() => addCopy(host)} disabled={!canAdd(host)} title="Another copy" aria-label="Another copy" {@attach tip}>
+      <CopyPlus size={18} strokeWidth={1.75} />
+    </button>
+    <button class="button" onclick={() => flipCopy(host)} disabled={host.activeCopy === null} title="Flip" aria-label="Flip" {@attach tip}>
+      <Flip size={18} strokeWidth={1.75} />
+    </button>
+    <button class="button red" onclick={() => removeCopy(host)} disabled={host.activeCopy === null} title="Remove this copy" aria-label="Remove this copy" {@attach tip}>
+      <Trash2 size={18} strokeWidth={1.75} />
+    </button>
+  </div>
+{/if}
+
+<style>
+  .modes,
+  .tools {
+    display: flex;
+    gap: 8px;
+  }
+  /* As the Steps card's keys. */
+  .modes .raised {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+  }
+  .tools {
+    gap: 6px;
+  }
+  .tools .button {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    max-width: 72px;
+    min-height: 40px;
+    padding: 0;
+    color: var(--accent);
+  }
+  .tools .red {
+    color: var(--danger);
+  }
+
+  .tiles {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tile {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 3px 11px 3px 6px;
+    font-variant-numeric: tabular-nums;
+    /* Sideways is a drag; up and down still scrolls. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .tile.on {
+    --under: color-mix(in srgb, var(--accent) 22%, var(--card));
+    background: var(--under);
+    color: var(--accent);
+  }
+  .sorting .tile {
+    transition: translate 0.18s ease-out;
+  }
+  .sorting .tile.air {
+    z-index: 2;
+    transition: none;
+    scale: 1.06;
+    cursor: grabbing;
+  }
+  .thumb {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+  }
+  .thumb img {
+    max-width: 30px;
+    max-height: 30px;
+  }
+</style>

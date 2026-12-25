@@ -7,7 +7,7 @@
 // pixels, so everything here is given the photo's size on the screen.
 
 import type { CollageHost } from './collagehost';
-import type { CopyOf } from './lists';
+import type { CopyOf, Placed } from './lists';
 import { roundCoord } from './mask';
 import type { Pt } from './shapes';
 
@@ -147,14 +147,10 @@ export function pinched(c: CopyOf, center: Pt, was: [Pt, Pt], now: [Pt, Pt], s: 
   return moved(grown, center, m1[0] - m0[0], m1[1] - m0[1], s);
 }
 
-/** Where a new copy lands beside copy `from` (or the original, when there is
- *  none): toward the side with more room. */
-export function beside(from: CopyOf | undefined, center: Pt, wide: number): CopyOf {
-  const x = center[0] + (from?.offset[0] ?? 0);
-  const step = from ? 0.1 : clamp(wide * 0.45, 0.06, 0.4);
-  const at = from ?? { offset: [0, 0] as [number, number] };
-  const put = (i: 0 | 1, d: number) => clamp(center[i] + at.offset[i] + d, 0, 1) - center[i];
-  return tidyCopy({ ...at, offset: [put(0, x > 0.5 ? -step : step), put(1, from ? 0.03 : -0.03)] });
+/** Another copy like `c`, a little to the side, toward the room. */
+export function beside(c: CopyOf, center: Pt): CopyOf {
+  const put = (i: 0 | 1, d: number) => clamp(center[i] + c.offset[i] + d, 0, 1) - center[i];
+  return tidyCopy({ ...c, offset: [put(0, center[0] + c.offset[0] > 0.5 ? -0.1 : 0.1), put(1, 0.03)] });
 }
 
 /** Copy `c` when what copies turn about goes from `center` to `to` (its
@@ -164,72 +160,54 @@ export function recentered(c: CopyOf, center: Pt, to: Pt, s: Size): CopyOf {
   return { ...c, offset: [x / s.w - to[0], y / s.h - to[1]] };
 }
 
-// -- Changes to an app's list of copies ----------------------------------------
+// -- Changes to an app's pile of copies ----------------------------------------
 
-/** The list as it is, apart from the app's own. */
-const listOf = (host: CollageHost): CopyOf[] => (host.piece?.copy ?? []).map((c) => ({ ...c, offset: [c.offset[0], c.offset[1]] }));
+/** The pile as it is, apart from the app's own. */
+export const plainPile = (host: CollageHost): Placed[] => host.pile.map((c) => ({ ...c, offset: [c.offset[0], c.offset[1]] }));
 
-/** Another copy, beside the one in hand, and take it in hand. */
+/** How many copies of its piece there are, copy `i` included. */
+const countOf = (pile: Placed[], i: number) => pile.filter((c) => c.piece === pile[i].piece).length;
+
+/** Whether another copy of what is in hand may be made. */
+export const canAdd = (host: CollageHost): boolean => {
+  const i = host.activeCopy;
+  return i !== null && !!host.pile[i] && countOf(host.pile, i) < MAX_COPIES;
+};
+
+/** Another copy of the one in hand, beside it and on top, and in hand then. */
 export function addCopy(host: CollageHost): void {
-  const { placing, piece, cutout, activeCopy } = host;
-  const list = listOf(host);
-  if (!placing || !piece || !cutout || cutout === 'empty' || list.length >= MAX_COPIES) return;
-  const from = activeCopy === null ? undefined : list[activeCopy];
-  host.setCopies(placing, [...list, beside(from, piece.center, cutout.w)]);
-  host.activeCopy = list.length;
+  const pile = plainPile(host);
+  const from = host.activeCopy === null ? undefined : pile[host.activeCopy];
+  const of = host.collagePieces.find((p) => p.n === from?.piece);
+  if (!from || !of || !canAdd(host)) return;
+  host.setPile([...pile, { ...beside(from, of.center), piece: from.piece }]);
+  host.activeCopy = pile.length;
 }
 
 /** Remove the copy in hand; the one under it is in hand then. */
 export function removeCopy(host: CollageHost): void {
-  const { placing, activeCopy: i } = host;
-  const list = listOf(host);
-  if (!placing || i === null || !list[i]) return;
-  host.setCopies(placing, list.filter((_, k) => k !== i));
-  host.activeCopy = list.length > 1 ? Math.max(0, i - 1) : null;
+  const i = host.activeCopy;
+  const pile = plainPile(host);
+  if (i === null || !pile[i]) return;
+  host.setPile(pile.filter((_, k) => k !== i));
+  host.activeCopy = pile.length > 1 ? Math.max(0, i - 1) : null;
+}
+
+/** The copy in hand, left to right. */
+export function flipCopy(host: CollageHost): void {
+  const i = host.activeCopy;
+  if (i !== null) host.setPile(plainPile(host).map((c, k) => (k === i ? { ...tidyCopy({ ...c, flip: !c.flip }), piece: c.piece } : c)));
 }
 
 /** Copy `from` goes to place `to` in the pile (the last is on top), in hand. */
 export function moveCopy(host: CollageHost, from: number, to: number): void {
-  const list = listOf(host);
-  const id = host.placing;
-  if (!id || !list[from] || !list[to]) return;
+  const pile = plainPile(host);
+  if (!pile[from] || !pile[to]) return;
   if (from !== to) {
-    list.splice(to, 0, ...list.splice(from, 1));
-    host.setCopies(id, list);
+    pile.splice(to, 0, ...pile.splice(from, 1));
+    host.setPile(pile);
   }
   host.activeCopy = to;
-}
-
-const FLY_MS = 340;
-
-/** The first copy of a new piece comes off the original and goes to where
- *  there is room beside it. */
-export function firstCopy(host: CollageHost): void {
-  const { placing: id, piece, cutout } = host;
-  if (!id || !piece || piece.copy?.length || !cutout || cutout === 'empty') return;
-  const to = beside(undefined, piece.center, cutout.w);
-  const land = () => {
-    host.setCopies(id, [to]);
-    host.activeCopy = 0;
-  };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return land();
-  host.setCopies(id, [{ offset: [0, 0] }], false);
-  host.activeCopy = 0;
-  host.holdCopy(0);
-  const start = performance.now();
-  const step = (now: number) => {
-    // Gone meanwhile (an undo, Done): nothing more to do.
-    if (host.placing !== id || host.held !== 0 || host.piece?.copy?.length !== 1) return;
-    const t = clamp((now - start) / FLY_MS, 0, 1);
-    if (t === 1) {
-      host.holdCopy(null);
-      return land();
-    }
-    const e = 1 - (1 - t) ** 3;
-    host.setCopies(id, [{ offset: [to.offset[0] * e, to.offset[1] * e] }], false);
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
 }
 
 /** What a piece covers, small: for telling a tap on it from one beside it,
@@ -254,9 +232,14 @@ export class Cover {
     });
   }
 
-  /** Its outline as an SVG path, in shares of its box, found by walking
-   *  round what is at least half covered (marching squares). */
-  outline(): string {
+  private line: string | null = null;
+  /** Its outline as an SVG path, in shares of its box. */
+  get outline(): string {
+    return (this.line ??= this.walk());
+  }
+
+  /** Walk round what is at least half covered (marching squares). */
+  private walk(): string {
     const [w, h] = [this.w + 2, this.h + 2];
     const on = (x: number, y: number) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && this.alpha[(y - 1) * this.w + x - 1] > 127;
     const next = new Map<number, number[]>();

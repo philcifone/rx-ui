@@ -11,8 +11,8 @@ export interface MaskHost {
   readonly masking: string | null;
   /**
    * Its mask, and what the screen calls it ("Exposure"). It may be a named mask
-   * in the setlist's list (lists.ts), as a Collage's is: the app gives that an
-   * id of its own, and removing its last part leaves it there, empty.
+   * in the setlist's list (lists.ts), as a Collage piece's is: the app gives
+   * that an id of its own, and removing its last part removes the piece.
    */
   readonly maskTarget: { mask?: Mask; name: string } | null;
   /** The part being edited, and every part selected (that one included). */

@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { addPiece, copyPiece, dropUnused, freeName, joinLists, listsOf, type Lists, type Naming } from './lists';
+import { addPiece, copyPieces, dropUnused, freeName, joinLists, listsOf, pileOf, withPile, type Lists, type Naming } from './lists';
 
 const coat: Lists = {
   masks: [{ name: 'Sky' }, { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] }],
   pieces: [{ mask: 2, center: [0.3, 0.4], copy: [{ offset: [0.2, 0.1] }] }],
 };
 const pieceMask = (piece: number): Naming['mask'] => ({ op: [{ shape: 'piece', mode: 'add', piece, which: 'original' }] });
+/** Three pieces, with one, two and one copies, told apart by their offsets. */
+const three: Lists = {
+  masks: [{ name: 'A' }, { name: 'B' }, { name: 'C' }],
+  pieces: [
+    { mask: 1, center: [0, 0], copy: [{ offset: [0.1, 0] }] },
+    { mask: 2, center: [0, 0], copy: [{ offset: [0.2, 0] }, { offset: [0.3, 0] }] },
+    { mask: 3, center: [0, 0], copy: [{ offset: [0.4, 0] }] },
+  ],
+};
 
 describe('lists', () => {
   it('leaves empty lists out', () => {
@@ -18,26 +27,26 @@ describe('lists', () => {
     expect(lists.masks?.map((m) => m.name)).toEqual(['Sky', 'Coat', 'Sky', 'Coat']);
     expect(lists.masks?.[3].op).toEqual([{ shape: 'mask', mode: 'subtract', mask: 3 }]);
     expect(lists.pieces?.map((p) => p.mask)).toEqual([2, 4]);
-    expect(moved({ piece: 1, mask: pieceMask(1) })).toMatchObject({ piece: 2, mask: { op: [{ piece: 2, which: 'original' }] } });
+    expect(moved({ pieces: [1], order: [[1, 1]], mask: pieceMask(1) })).toMatchObject({ pieces: [2], order: [[2, 1]], mask: { op: [{ piece: 2, which: 'original' }] } });
   });
 
-  it('adds a piece with an empty outline and a name of its own', () => {
-    const one = addPiece({}, 'Cutout');
-    expect(one).toEqual({ lists: { masks: [{ name: 'Cutout', op: [] }], pieces: [{ mask: 1, center: [0.5, 0.5] }] }, piece: 1 });
-    const two = addPiece(one.lists, 'Cutout');
+  it('adds a piece with an outline and a name of its own, and a copy in its place', () => {
+    const one = addPiece({}, 'Mask', []);
+    expect(one).toEqual({ lists: { masks: [{ name: 'Mask', op: [] }], pieces: [{ mask: 1, center: [0.5, 0.5], copy: [{ offset: [0, 0] }] }] }, piece: 1 });
+    const two = addPiece(one.lists, 'Mask', []);
     expect(two.piece).toBe(2);
-    expect(two.lists.masks?.[1].name).toBe('Cutout 2');
+    expect(two.lists.masks?.[1].name).toBe('Mask 2');
     expect(two.lists.pieces?.[1].mask).toBe(2);
-    expect(freeName('Cutout', two.lists.masks)).toBe('Cutout 3');
+    expect(freeName('Mask', two.lists.masks)).toBe('Mask 3');
   });
 
-  it('copies a piece onto the same outline, apart from the first', () => {
-    const { lists, piece } = copyPiece(coat, 1);
-    expect(piece).toBe(2);
-    expect(lists.masks).toHaveLength(2);
-    expect(lists.pieces?.[1]).toEqual(lists.pieces?.[0]);
-    lists.pieces![1].copy![0].offset[0] = 0.9;
-    expect(coat.pieces![0].copy![0].offset[0]).toBe(0.2);
+  it('copies a step\'s pieces onto the same outlines, apart from the first', () => {
+    const { lists, step } = copyPieces(three, { pieces: [3, 1], order: [[1, 1], [3, 1]], mask: pieceMask(1) });
+    expect(step).toEqual({ pieces: [4, 5], order: [[5, 1], [4, 1]], mask: pieceMask(1) });
+    expect(lists.pieces?.map((p) => p.mask)).toEqual([1, 2, 3, 3, 1]);
+    lists.pieces![4].copy![0].offset[0] = 0.9;
+    expect(three.pieces![0].copy![0].offset[0]).toBe(0.1);
+    expect(copyPieces(three, {}).lists).toBe(three);
   });
 
   it('drops a piece nothing names, and every number after it follows', () => {
@@ -50,16 +59,45 @@ describe('lists', () => {
       ],
     };
     // A step with the third, and a group whose mask follows it too.
-    const { lists, users } = dropUnused(l, [{ piece: 3 }, { mask: pieceMask(3) }, {}]);
+    const { lists, users } = dropUnused(l, [{ pieces: [3], order: [[3, 1]] }, { mask: pieceMask(3) }, {}]);
     // The outline nothing was drawn in goes with its piece; Coat stays.
     expect(lists.masks?.map((m) => m.name)).toEqual(['Coat', 'Hat']);
     expect(lists.masks?.[1].op).toEqual([{ shape: 'mask', mode: 'add', mask: 1 }]);
     expect(lists.pieces).toEqual([{ mask: 2, center: [0, 0] }]);
-    expect(users).toEqual([{ piece: 1 }, { mask: pieceMask(1) }, {}]);
+    expect(users).toEqual([{ pieces: [1], order: [[1, 1]] }, { mask: pieceMask(1) }, {}]);
   });
 
   it('keeps a piece only a mask follows, and changes nothing without need', () => {
     const users = [{ mask: pieceMask(1) }];
     expect(dropUnused({ ...coat, masks: [{ name: 'Sky', op: [] }, coat.masks![1]] }, users).users).toBe(users);
+  });
+});
+
+describe("a step's pile of copies", () => {
+  const xs = (p: { offset: number[] }[]) => p.map((c) => c.offset[0]);
+
+  it('lies piece by piece, or in the order given, the unnamed on top', () => {
+    expect(xs(pileOf(three, { pieces: [1, 2] }))).toEqual([0.1, 0.2, 0.3]);
+    expect(xs(pileOf(three, { pieces: [2, 1], order: [[2, 2], [1, 1]] }))).toEqual([0.3, 0.1, 0.2]);
+    expect(pileOf(three, {})).toEqual([]);
+  });
+
+  it('goes back as it lay, whatever the order', () => {
+    const step = { pieces: [1, 2, 3] };
+    const pile = pileOf(three, step);
+    const turned = [pile[2], pile[3], pile[0], pile[1]];
+    const next = withPile(three, step, turned);
+    expect(next.order).toEqual([[2, 1], [3, 1], [1, 1], [2, 2]]);
+    expect(pileOf(next.lists, next)).toEqual(turned);
+    expect(withPile(three, step, pile)).toEqual({ lists: three, pieces: [1, 2, 3] });
+  });
+
+  it('lets go of a piece whose last copy is gone', () => {
+    const step = { pieces: [1, 2, 3] };
+    const { lists, ...left } = withPile(three, step, pileOf(three, step).filter((c) => c.piece !== 2));
+    expect(left).toEqual({ pieces: [1, 3] });
+    const { users, lists: after } = dropUnused(lists, [left]);
+    expect(users).toEqual([{ pieces: [1, 2] }]);
+    expect(xs(pileOf(after, users[0]))).toEqual([0.1, 0.4]);
   });
 });

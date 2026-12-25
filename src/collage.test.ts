@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Cover, SCALE_MAX, SCALE_MIN, beside, frameOf, into, moveCopy, moved, niceTurn, outOf, pinched, recentered, removeCopy, addCopy, sized, tidyCopy, turned } from './collage';
+import { Cover, SCALE_MAX, SCALE_MIN, addCopy, beside, flipCopy, frameOf, into, moveCopy, moved, niceTurn, outOf, pinched, recentered, removeCopy, sized, tidyCopy, turned } from './collage';
 import type { CollageHost } from './collagehost';
-import type { CopyOf } from './lists';
+import type { CopyOf, Placed } from './lists';
 import type { Pt } from './shapes';
 
 const s = { w: 300, h: 200 };
@@ -56,9 +56,9 @@ describe('a copy', () => {
   });
 
   it('is made beside another, toward the room', () => {
-    expect(beside(undefined, [0.8, 0.5], 0.4).offset[0]).toBeLessThan(0);
-    expect(beside(undefined, [0.2, 0.5], 0.4).offset[0]).toBeGreaterThan(0);
-    expect(beside(c, center, 0.4)).toMatchObject({ scale: 1.5, angle: 30, flip: true });
+    expect(beside({ offset: [0.1, 0] }, [0.7, 0.5]).offset[0]).toBeCloseTo(0);
+    expect(beside({ offset: [0.1, 0] }, [0.2, 0.5]).offset[0]).toBeCloseTo(0.2);
+    expect(beside(c, center)).toMatchObject({ scale: 1.5, angle: 30, flip: true });
   });
 
   it('stays where it lies when its center moves', () => {
@@ -68,48 +68,51 @@ describe('a copy', () => {
   });
 });
 
-describe('the list of copies', () => {
-  const host = (copy: CopyOf[], activeCopy: number | null): CollageHost => ({
-    placing: 'a',
-    piece: { center: [0.2, 0.5], copy },
-    cutout: { url: '', x: 0, y: 0, w: 0.4, h: 0.4 },
-    activeCopy,
-    setCopies(_, copies) {
-      (this.piece as { copy?: CopyOf[] }).copy = copies;
-    },
-    holdCopy() {},
-    held: null,
-    editOutline() {},
-    stopPlacing() {},
-  });
+describe('the pile of copies', () => {
+  const host = (scales: [number, number][], activeCopy: number | null) =>
+    ({
+      collagePieces: [1, 2].map((n) => ({ n, center: [0.2, 0.5], cut: null })),
+      pile: scales.map(([piece, scale]) => ({ piece, scale, offset: [0, 0] })),
+      activeCopy,
+      setPile(pile: Placed[]) {
+        (this as { pile: Placed[] }).pile = pile;
+      },
+    }) as unknown as CollageHost;
+  const is = (h: CollageHost) => h.pile.map((c) => [c.piece, c.scale]);
 
   it('gets another like the one in hand, on top', () => {
-    const h = host([{ offset: [0.1, 0], scale: 2 }, { offset: [0, 0] }], 0);
+    const h = host([[1, 2], [2, 3]], 0);
     addCopy(h);
-    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([2, undefined, 2]);
+    expect(is(h)).toEqual([[1, 2], [2, 3], [1, 2]]);
     expect(h.activeCopy).toBe(2);
+    addCopy(host([[1, 2]], null));
   });
 
-  it('is put in another order, the one moved in hand', () => {
-    const h = host([1, 2, 3].map((scale) => ({ offset: [0, 0], scale })), 1);
+  it('is put in another order, across pieces, the one moved in hand', () => {
+    const h = host([[1, 2], [1, 3], [2, 4]], 1);
     moveCopy(h, 0, 2);
-    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([2, 3, 1]);
+    expect(is(h)).toEqual([[1, 3], [2, 4], [1, 2]]);
     expect(h.activeCopy).toBe(2);
-    moveCopy(h, 2, 0);
-    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([1, 2, 3]);
     moveCopy(h, 1, 9);
-    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([1, 2, 3]);
+    expect(is(h)).toEqual([[1, 3], [2, 4], [1, 2]]);
+  });
+
+  it('flips the one in hand', () => {
+    const h = host([[1, 2], [2, 3]], 1);
+    flipCopy(h);
+    expect(h.pile.map((c) => !!c.flip)).toEqual([false, true]);
+    expect(is(h)).toEqual([[1, 2], [2, 3]]);
   });
 
   it('loses the one in hand, and takes the next', () => {
-    const h = host([{ offset: [0.1, 0] }, { offset: [0.2, 0] }], 1);
+    const h = host([[1, 2], [2, 3]], 1);
     removeCopy(h);
-    expect(h.piece?.copy).toEqual([{ offset: [0.1, 0] }]);
+    expect(is(h)).toEqual([[1, 2]]);
     expect(h.activeCopy).toBe(0);
     removeCopy(h);
     expect(h.activeCopy).toBe(null);
     removeCopy(h);
-    expect(h.piece?.copy).toEqual([]);
+    expect(is(h)).toEqual([]);
   });
 });
 
@@ -127,7 +130,7 @@ describe('what a piece covers', () => {
   });
 
   it('has one closed outline round it', () => {
-    const d = cover.outline();
+    const d = cover.outline;
     expect(d.match(/M/g)).toHaveLength(1);
     const xy = d.slice(1, -1).split('L').map((p) => p.split(' ').map(Number));
     for (const i of [0, 1]) {

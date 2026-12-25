@@ -1,6 +1,7 @@
 // A setlist's named masks and pieces: tables that steps and mask parts point
 // into by number, from 1, as they do into its groups. A piece is an outline
-// (one of the masks) and where its copies go: what a Collage step draws.
+// (one of the masks) and where its copies go. A Collage step draws one or more
+// of them, their copies in one pile.
 //
 // Because the numbers are places in a list, taking one out moves every number
 // after it. The functions here are the only ones that change the tables, so
@@ -33,8 +34,13 @@ export interface Piece {
   mask: number;
   /** What its copies turn and grow about, as shares of the photo. */
   center: [number, number];
-  /** In the order they lie, the last on top. */
+  /** In the order they lie, the last on top (a step's `order` aside). */
   copy?: CopyOf[];
+}
+
+/** A copy in a step's pile, and the piece it is of, by number. */
+export interface Placed extends CopyOf {
+  piece: number;
 }
 
 /** The tables steps and mask parts name by number. */
@@ -46,7 +52,12 @@ export interface Lists {
 /** What names them: a step, or a group (which has only a mask). */
 export interface Naming {
   mask?: Mask;
-  piece?: number;
+  /** A Collage step's pieces, by number. */
+  pieces?: number[];
+  /** How their copies lie, the last on top: a piece's number, and which of its
+   *  copies, from 1. Left out, piece by piece; a copy it does not name lies on
+   *  top. */
+  order?: [number, number][];
 }
 
 /** The lists, without the empty ones. */
@@ -74,7 +85,8 @@ function namingWith<T extends Naming>(s: T, mask: Renumber, piece: Renumber): T 
   return {
     ...s,
     ...(s.mask ? { mask: maskWith(s.mask, mask, piece) } : {}),
-    ...(s.piece ? { piece: piece(s.piece) } : {}),
+    ...(s.pieces ? { pieces: s.pieces.map(piece) } : {}),
+    ...(s.order ? { order: s.order.map(([p, c]): [number, number] => [piece(p), c]) } : {}),
   };
 }
 
@@ -102,19 +114,56 @@ export function freeName(name: string, masks: ListedMask[] = []): string {
   return out;
 }
 
-/** A new piece with an empty outline of its own, and its number. */
-export function addPiece(l: Lists, name: string): { lists: Lists; piece: number } {
-  const masks = [...(l.masks ?? []), { name: freeName(name, l.masks), op: [] }];
-  const pieces: Piece[] = [...(l.pieces ?? []), { mask: masks.length, center: [0.5, 0.5] }];
+/** A new piece, with an outline of its own (`op`) and one copy, in its place. */
+export function addPiece(l: Lists, name: string, op: MaskOp[]): { lists: Lists; piece: number } {
+  const masks = [...(l.masks ?? []), { name: freeName(name, l.masks), op }];
+  const pieces: Piece[] = [...(l.pieces ?? []), { mask: masks.length, center: [0.5, 0.5], copy: [{ offset: [0, 0] }] }];
   return { lists: { masks, pieces }, piece: pieces.length };
 }
 
-/** Piece `n` again, on the same outline, for a duplicated step. */
-export function copyPiece(l: Lists, n: number): { lists: Lists; piece: number } {
-  const from = l.pieces?.[n - 1];
-  if (!from) return { lists: l, piece: n };
-  const pieces = [...l.pieces!, JSON.parse(JSON.stringify(from)) as Piece];
-  return { lists: { ...l, pieces }, piece: pieces.length };
+/** Step `s`'s pieces again, on the same outlines, for a duplicate of it. */
+export function copyPieces<T extends Naming>(l: Lists, s: T): { lists: Lists; step: T } {
+  const had = l.pieces ?? [];
+  const mine = (s.pieces ?? []).filter((n) => had[n - 1]);
+  if (!mine.length) return { lists: l, step: s };
+  const pieces = [...had, ...mine.map((n) => JSON.parse(JSON.stringify(had[n - 1])) as Piece)];
+  const now: Renumber = (n) => had.length + mine.indexOf(n) + 1;
+  const order = s.order?.filter(([p]) => mine.includes(p)).map(([p, c]): [number, number] => [now(p), c]);
+  return { lists: { ...l, pieces }, step: { ...s, pieces: mine.map(now), ...(order ? { order } : {}) } };
+}
+
+/** Step `s`'s copies as they lie, the last on top. */
+export function pileOf(l: Lists, s: Naming): Placed[] {
+  const all = [...new Set(s.pieces ?? [])].flatMap((n) => (l.pieces?.[n - 1]?.copy ?? []).map((c, i) => ({ c, n, i: i + 1 })));
+  // Where the order puts a copy; past its end for one it does not name.
+  const at = (n: number, i: number) => {
+    const k = (s.order ?? []).findIndex(([p, c]) => p === n && c === i);
+    return k < 0 ? Infinity : k;
+  };
+  const by = (a: number, b: number) => (a === b ? 0 : a - b);
+  return all.sort((a, b) => by(at(a.n, a.i), at(b.n, b.i))).map(({ c, n }) => ({ ...c, piece: n }));
+}
+
+/**
+ * Step `s` with the copies in `pile`, lying as they do there. A piece with no
+ * copy left is the step's no more (`dropUnused` then takes it out).
+ */
+export function withPile(l: Lists, s: Naming, pile: Placed[]): { lists: Lists; pieces: number[]; order?: [number, number][] } {
+  const mine = s.pieces ?? [];
+  const copies = new Map<number, CopyOf[]>(mine.map((n) => [n, []]));
+  const order: [number, number][] = [];
+  for (const { piece, ...c } of pile) {
+    const of = copies.get(piece);
+    if (of) order.push([piece, of.push(c)]);
+  }
+  const pieces = mine.filter((n) => copies.get(n)!.length);
+  const plain = pieces.flatMap((n) => copies.get(n)!.map((_, i) => [n, i + 1]));
+  const same = order.every(([p, c], i) => p === plain[i][0] && c === plain[i][1]);
+  return {
+    lists: { ...l, pieces: l.pieces?.map((p, i) => (copies.get(i + 1)?.length ? { ...p, copy: copies.get(i + 1) } : p)) },
+    pieces,
+    ...(same ? {} : { order }),
+  };
 }
 
 /**
@@ -128,7 +177,7 @@ export function dropUnused<T extends Naming>(l: Lists, users: T[]): { lists: Lis
   const pieces = l.pieces ?? [];
   const ops = [...users.map((u) => u.mask), ...masks].flatMap((m) => m?.op ?? []);
   const named = new Set([
-    ...users.flatMap((u) => (u.piece ? [u.piece] : [])),
+    ...users.flatMap((u) => u.pieces ?? []),
     ...ops.flatMap((o) => (o.shape === 'piece' ? [o.piece] : [])),
   ]);
   const keepPiece = pieces.map((_, i) => named.has(i + 1));
