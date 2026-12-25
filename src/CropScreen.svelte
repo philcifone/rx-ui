@@ -24,7 +24,7 @@
   import { CROP_RATIOS, cropRect, ratioLabel, ratioSize, ratioValue } from './crop';
   import type { CropHost } from './crophost';
   import SliderRow from './SliderRow.svelte';
-  import { MAX_LINES, invert, isLevel, mapLine, matrix3d, mul, scaled, spinMatrix, tiltMatrix, type Line, type Tilt } from './tilt';
+  import { MAX_LINES, invert, isLevel, mapLine, matrix3d, mul, scaled, spinMatrix, tiltMatrix, type Line, type Mat, type Tilt } from './tilt';
   import XMark from './XMark.svelte';
 
   let { host }: { host: CropHost } = $props();
@@ -64,14 +64,17 @@
 
   /** From the level photo's pixels to where the tilt moves them. */
   const tilt = $derived(tiltMatrix(host.cropTilt, W, H));
-  /** The picture's box and transform: turned if it is behind, then tilted. */
+  /** The box and transform of a picture `spin` turns behind: turned, then
+   *  tilted if `by` says so. */
+  function placed(spin: number, by: Mat | null) {
+    const size = spin % 2 ? { w: H, h: W } : { w: W, h: H };
+    const turn = spinMatrix(spin, size);
+    const transform = spin % 4 || by ? matrix3d(scaled(by ? mul(by, turn) : turn, scale)) : undefined;
+    return { w: size.w * scale, h: size.h * scale, transform };
+  }
   const drawn = $derived.by(() => {
     const p = host.cropPicture;
-    if (!p) return null;
-    const size = p.spin % 2 ? { w: H, h: W } : { w: W, h: H };
-    const m = mul(tilt, spinMatrix(p.spin, size));
-    const moved = p.spin % 4 !== 0 || !isLevel(host.cropTilt);
-    return { url: p.url, w: size.w * scale, h: size.h * scale, transform: moved ? matrix3d(scaled(m, scale)) : undefined };
+    return p && { url: p.url, ...placed(p.spin, isLevel(host.cropTilt) ? null : tilt) };
   });
 
   // Ratio: width / height in pixels, or null when free. `choice` is the
@@ -366,7 +369,15 @@
         <!-- The stage's picture until then. It may be a crop: it lies in its
              own part of the photo. -->
         {const c = $derived(host.cropCover)}
-        <div class="photo" style:left="{img.x}px" style:top="{img.y}px" style:width="{img.w}px" style:height="{img.h}px">
+        {const at = $derived(placed(c.spin ?? 0, null))}
+        <div
+          class="photo"
+          style:left="{img.x}px"
+          style:top="{img.y}px"
+          style:width="{at.w}px"
+          style:height="{at.h}px"
+          style:transform={at.transform}
+        >
           <!-- The small one under the larger: a phone may have to fetch or
                decode the larger one again, and would show nothing meanwhile. -->
           {#each new Set([c.under ?? c.url, c.url]) as src (src)}
@@ -545,6 +556,7 @@
 
   .photo {
     position: absolute;
+    transform-origin: 0 0;
     pointer-events: none;
   }
 

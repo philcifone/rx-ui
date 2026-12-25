@@ -18,8 +18,9 @@ export interface CropHost {
    */
   readonly cropPicture: { url: string; spin: number } | null;
   /** A stand-in until then: the stage's picture, in the part of the photo it
-   *  covers, over a smaller one (`under`) that shows while it decodes. */
-  readonly cropCover?: { url: string; under?: string; rect: Crop } | null;
+   *  covers, over a smaller one (`under`) that shows while it decodes. `spin`
+   *  as above; `rect` is of the photo as it lay before those turns. */
+  readonly cropCover?: { url: string; under?: string; rect: Crop; spin?: number } | null;
   setCropRect(r: Crop): void;
 
   /** Straighten and perspective, as the sliders have them. */
