@@ -31,7 +31,7 @@
   import Scissors from '@lucide/svelte/icons/scissors';
   import Spline from '@lucide/svelte/icons/spline';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Unlink from '@lucide/svelte/icons/link-off';
+  import Unlink from '@lucide/svelte/icons/unlink';
   import X from '@lucide/svelte/icons/x';
   import BandRange from './BandRange.svelte';
   import DoneKey from './DoneKey.svelte';
