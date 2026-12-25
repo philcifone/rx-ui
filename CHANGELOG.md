@@ -7,6 +7,12 @@ before 1.0, a change that breaks an import bumps the middle number.
 
 - A key whose icon is its light (`.raised.glow`) is a dim green while off, not
   gray, which read as a key that cannot be used. Gray is for `:disabled` alone.
+- `SliderRow` fits its card: the name column is the card's longest name, the
+  value column the longest value its sliders can reach, and the sliders take the
+  rest. The rows do it themselves (`rowfit`, from glitchRx): **delete your
+  `rowfit.ts`, `fitNames` and the CSS on `.slider-row`.** Give a row its value's
+  most characters, `chars` (`valueChars` for a parameter). A card is an
+  `article`, an `li` or a `.card`.
 
 ## 0.6.0 (2026-12-25)
 

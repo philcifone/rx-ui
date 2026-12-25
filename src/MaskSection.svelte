@@ -68,6 +68,7 @@
     defaultPos={100}
     value="{Math.round(opacity * 100)}%"
     rest={opacity === 1}
+    chars={4}
     oninput={(v) => onopacity(v / 100)}
     onchange={() => host.commit()}
     onreset={() => {

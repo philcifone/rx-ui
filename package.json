@@ -42,6 +42,7 @@
     "./pane": "./src/pane.ts",
     "./scroll": "./src/scroll.ts",
     "./shapes": "./src/shapes.ts",
+    "./rowfit": "./src/rowfit.ts",
     "./slider": "./src/slider.ts",
     "./words": "./src/words.ts"
   },
