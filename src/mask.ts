@@ -14,6 +14,7 @@
 // by hand can still order them any way they like.
 
 import type { Lists } from './lists';
+import { count, type Noun } from './words';
 import { niceAngle } from './shapes';
 import { SLIDER_STEPS, type SliderScale } from './slider';
 
@@ -130,6 +131,8 @@ export interface ToolState {
   /** A pen's pressure counts (a switch in the app's Settings), and for what. */
   pen: boolean;
   press: Press;
+  /** The list of masks is unfolded. */
+  list: boolean;
   /** The pins of a color range show on the photo. */
   pins: boolean;
   /** Show the mask over the picture while editing. */
@@ -162,6 +165,7 @@ export const DEFAULT_TOOL: ToolState = {
   flow: 1,
   pen: false,
   press: 'flow',
+  list: true,
   pins: true,
   show: true,
   look: 'color',
@@ -221,6 +225,14 @@ export function partName(op: MaskOp, lists: Lists = {}): string {
   const name = (n && lists.masks?.[n - 1]?.name) || SHAPE_LABEL[op.shape];
   if (op.shape === 'mask' || op.which === 'original') return name;
   return op.which === 'both' ? `${name} and copies` : `${name}, copies`;
+}
+
+/** Whether a part has anything in it yet: a stroke, an outline that closes, a
+ *  color. */
+export function drawn(op: MaskOp): boolean {
+  if (op.shape === 'brush') return op.stroke.length > 0;
+  if (op.shape === 'path') return op.points.length > 2;
+  return op.shape !== 'color' || !!op.color?.length;
 }
 
 /** A short description for the component list. */
@@ -679,3 +691,9 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
 /** What each way of joining the parts above it is written as in the list. */
 export const KIND_SIGN: Record<MaskKind, string> = { in: '+', out: '\u2212', intersect: '\u2229' };
 export const KIND_LABEL: Record<MaskKind, string> = { in: 'In', out: 'Out', intersect: 'Intersect' };
+
+/** What uses a listed mask, in words (`useOf` in lists.ts counts). */
+export function usedBy(use: { steps: number; any: boolean }, words: Noun): string {
+  if (use.steps) return count(use.steps, words);
+  return use.any ? 'in a mask' : 'not used';
+}

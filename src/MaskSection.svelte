@@ -6,7 +6,11 @@
   // on. With no parts there is no mask: the step shows everywhere.
   import Copy from '@lucide/svelte/icons/copy';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { Mask } from './mask';
+  import Share from '@lucide/svelte/icons/share';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { tip } from './hold';
+  import { listedAs } from './lists';
+  import { drawn, type Mask } from './mask';
   import MaskAdd from './MaskAdd.svelte';
   import type { MaskHost } from './maskhost';
   import MaskParts from './MaskParts.svelte';
@@ -91,6 +95,14 @@
     {#if ops.length}
       <button class="icon" onclick={copy} disabled={!usable} title="Copy the whole mask" aria-label="Copy the whole mask">
         <Copy size={17} strokeWidth={1.75} />
+      </button>
+      {#if !listedAs(mask)}
+        <button class="icon" onclick={() => host.saveMask(id)} disabled={!usable || !ops.some(drawn)} title="Add it to Masks, for other {what}s to use" aria-label="Add this mask to Masks" {@attach tip}>
+          <Share size={17} strokeWidth={1.75} />
+        </button>
+      {/if}
+      <button class="icon danger" onclick={() => host.removeMaskOps(id, ops.map((_, i) => i))} disabled={!usable} title="Delete the whole mask" aria-label="Delete the whole mask" {@attach tip}>
+        <Trash2 size={17} strokeWidth={1.75} />
       </button>
     {/if}
   </div>

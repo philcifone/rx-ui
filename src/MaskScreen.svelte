@@ -25,10 +25,13 @@
   import MapPinOff from '@lucide/svelte/icons/map-pin-off';
   import Lasso from '@lucide/svelte/icons/lasso';
   import Paintbrush from '@lucide/svelte/icons/paintbrush';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
+  import Share from '@lucide/svelte/icons/share';
   import Scissors from '@lucide/svelte/icons/scissors';
   import Spline from '@lucide/svelte/icons/spline';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Unlink from '@lucide/svelte/icons/link-off';
   import X from '@lucide/svelte/icons/x';
   import BandRange from './BandRange.svelte';
   import DoneKey from './DoneKey.svelte';
@@ -42,6 +45,7 @@
     HUE_STOPS,
     TINTS,
     brushScale,
+    drawn,
     featherScale,
     growScale,
     kindOf,
@@ -50,6 +54,7 @@
     opRefine,
     partName,
     signedPercent,
+    usedBy,
     refineScale,
     opOpacity,
     percent,
@@ -59,6 +64,7 @@
     type Press,
     type Tint,
   } from './mask';
+  import { listedAs, useOf } from './lists';
   import MaskAdd from './MaskAdd.svelte';
   import { MAX_COLORS, grayness } from './maskcolor';
   import type { MaskHost } from './maskhost';
@@ -68,6 +74,7 @@
   import { OFF_PATHS } from './offpaths';
   import Slashed from './Slashed.svelte';
   import { SLIDER_STEPS } from './slider';
+  import { STEPS, count, type Noun } from './words';
 
   interface Props {
     host: MaskHost;
@@ -75,8 +82,10 @@
     sheet?: boolean;
     /** In a step's card. */
     inline?: boolean;
+    /** What steps are called here. */
+    words?: Noun;
   }
-  let { host, sheet = false, inline = false }: Props = $props();
+  let { host, sheet = false, inline = false, words = STEPS }: Props = $props();
 
   const id = $derived(host.masking ?? '');
   const mask = $derived(host.maskTarget?.mask);
@@ -91,7 +100,7 @@
 
   type Tab = 'own' | 'edge';
   let tab = $state<Tab>('own');
-  const OWN: MaskOp['shape'][] = ['brush', 'path', 'brightness', 'color', 'piece'];
+  const OWN: MaskOp['shape'][] = ['brush', 'path', 'brightness', 'color', 'piece', 'mask'];
   const own = $derived(!!op && OWN.includes(op.shape));
   const name = $derived(op ? partName(op, host.maskLists) : '');
   const tabs = $derived<{ id: Tab; name: string }[]>([
@@ -115,6 +124,11 @@
   const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
 
   const picked = $derived(op?.shape === 'path' && host.penPoint !== null ? (op.points[host.penPoint] ?? null) : null);
+
+  /** The listed mask open here, or the one the part in hand uses. */
+  const number = $derived(host.maskTarget?.listed ? (host.maskTarget.number ?? 0) : op?.shape === 'mask' ? op.mask : 0);
+  const use = $derived(number ? useOf(number, [...host.maskUsers], host.maskLists) : null);
+  const savable = $derived(!host.maskTarget?.number && ops.some(drawn) && !listedAs(mask));
 
   /** The color in hand of a color range. */
   const pin = $derived(op?.shape === 'color' && op.color?.length ? Math.min(host.colorPin ?? 0, op.color.length - 1) : null);
@@ -292,6 +306,18 @@
       {/each}
     </div>
     <p class="note dim">It follows the piece as you move its copies.</p>
+  {:else if p.shape === 'mask'}
+    <div class="row tight">
+      <span class="note dim grow">
+        {(use?.steps ?? 0) > 1 ? `Used by ${count(use?.steps ?? 0, words)}: a change shows in all of them.` : 'From Masks: only this one uses it.'}
+      </span>
+      <button class="icon" onclick={() => host.editMask(p.mask)} title="Change it, wherever it is used" aria-label="Change this mask, wherever it is used" {@attach tip}>
+        <Pencil size={17} strokeWidth={1.75} />
+      </button>
+      <button class="icon" onclick={() => host.quickMask(id, i)} title="Make it a quick mask, for this one only" aria-label="Make it a quick mask, for this one only" {@attach tip}>
+        <Unlink size={17} strokeWidth={1.75} />
+      </button>
+    </div>
   {:else if p.shape === 'brightness'}
     <div class="slider">
       <span class="lbl">Range</span>
@@ -438,6 +464,11 @@
   {#if !inline}
   <div class="head lip">
     <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
+    {#if savable}
+      <button class="icon" onclick={() => host.saveMask(id)} title="Add it to Masks, for other {words.many} to use" aria-label="Add this mask to Masks" {@attach tip}>
+        <Share size={18} strokeWidth={1.75} />
+      </button>
+    {/if}
     <button
       class="icon"
       onclick={() => host.setTool({ show: !tool.show })}
@@ -481,6 +512,40 @@
             ></button>
           {/each}
         </div>
+      </div>
+    {/if}
+
+    {#if host.maskTarget?.listed && use}
+      <div class="card">
+        <div class="row tight">
+          <input
+            class="name grow"
+            type="text"
+            aria-label="Name"
+            maxlength="60"
+            value={host.maskTarget.name}
+            onchange={(e) => {
+              host.renameMask(number, e.currentTarget.value);
+              e.currentTarget.value = host.maskTarget?.name ?? '';
+            }}
+            onkeydown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+            }}
+          />
+          <span class="note dim">{usedBy(use, words)}</span>
+          <button
+            class="icon danger"
+            onclick={() => host.removeMask(number)}
+            disabled={use.any}
+            title={use.any ? 'In use: it can be removed once nothing uses it' : 'Remove it from Masks'}
+            aria-label="Remove it from Masks"
+          >
+            <Trash2 size={17} strokeWidth={1.75} />
+          </button>
+        </div>
+        {#if use.steps > 1}<p class="note dim">A change shows in all {count(use.steps, words)}.</p>{/if}
+        {#if !ops.length && use.any}<p class="note dim">Empty: what uses it shows nowhere.</p>{/if}
       </div>
     {/if}
 
@@ -761,6 +826,10 @@
 
   .small {
     font-size: 0.9rem;
+  }
+
+  .name {
+    min-height: 34px;
   }
 
   .segmented button {

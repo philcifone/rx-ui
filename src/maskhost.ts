@@ -3,7 +3,7 @@
 // what is here and ask for changes; the app keeps the setlist, its history,
 // and what a mask belongs to (a step, or a group).
 
-import type { Lists } from './lists';
+import type { Lists, Naming } from './lists';
 import type { Mask, MaskKind, MaskOp, Start, Stroke, ToolState } from './mask';
 import type { Picture } from './maskcolor';
 import type { Box, Light } from './maskdraw';
@@ -15,9 +15,10 @@ export interface MaskHost {
    * Its mask, and what the screen calls it ("Exposure"). It may be a named mask
    * in the setlist's list (lists.ts), as a Collage piece's is: the app gives
    * that an id of its own, says its number there, and removing a piece's last
-   * part removes the piece.
+   * part removes the piece. `listed`: it was opened from the list, not as a
+   * piece's; it may be left without parts, and then shows nowhere.
    */
-  readonly maskTarget: { mask?: Mask; name: string; number?: number } | null;
+  readonly maskTarget: { mask?: Mask; name: string; number?: number; listed?: boolean } | null;
   /** The setlist's named masks and its pieces, which parts may use. */
   readonly maskLists: Lists;
   /** The part being edited, and every part selected (that one included). */
@@ -27,6 +28,21 @@ export interface MaskHost {
   toggleSelected(id: string, index: number): void;
   addComponent(id: string, start: Start): void;
   stopMasking(): void;
+
+  /**
+   * The list of masks (Masks). `maskUsers`: the steps and groups that may use
+   * one, those switched off or smushed too. Saving puts a step's own mask in the
+   * list, and the step then uses it there; a quick mask is the step's own again
+   * (lists.ts does both). Editing one opens it on the stage; Done goes back to
+   * the mask it was opened from, if any. One in use is never removed.
+   */
+  readonly maskUsers: readonly Naming[];
+  saveMask(id: string): void;
+  quickMask(id: string, index: number): void;
+  editMask(number: number): void;
+  newMask(start: Start): void;
+  renameMask(number: number, name: string): void;
+  removeMask(number: number): void;
 
   /** Changes; `commit` false while a finger is still down. */
   updateMaskOp(id: string, index: number, patch: Partial<MaskOp>, commit?: boolean): void;

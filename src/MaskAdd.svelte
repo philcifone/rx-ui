@@ -16,15 +16,17 @@
     /** The named mask it is for, by number; 0 for a step's own. */
     within?: number;
     onadd: (start: Start) => void;
-    onpaste: () => void;
+    onpaste?: () => void;
+    /** Whether copied parts may be pasted here. */
+    paste?: boolean;
     /** What the keys are for, for a screen reader. */
     label?: string;
     disabled?: boolean;
   }
-  let { host, within = 0, onadd, onpaste, label = 'Add to the mask', disabled = false }: Props = $props();
+  let { host, within = 0, onadd, onpaste, paste = true, label = 'Add to the mask', disabled = false }: Props = $props();
 
   const copied = $derived(host.maskClipboard.length);
-  const paste = $derived(`Paste ${copied} ${copied === 1 ? 'part' : 'parts'}`);
+  const pasting = $derived(`Paste ${copied} ${copied === 1 ? 'part' : 'parts'}`);
 
   const has = $derived(usable(host.maskLists, within));
   const LISTS = [
@@ -65,8 +67,8 @@
       </button>
     {/if}
   {/each}
-  {#if copied}
-    <button class="button" onclick={onpaste} {disabled} title={paste} aria-label={paste} {@attach tip}>
+  {#if copied && paste}
+    <button class="button" onclick={onpaste} {disabled} title={pasting} aria-label={pasting} {@attach tip}>
       <ClipboardPaste size={18} strokeWidth={1.75} />
     </button>
   {/if}

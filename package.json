@@ -19,6 +19,7 @@
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
     "./Handle.svelte": "./src/Handle.svelte",
     "./DualRange.svelte": "./src/DualRange.svelte",
+    "./MaskList.svelte": "./src/MaskList.svelte",
     "./MaskPainter.svelte": "./src/MaskPainter.svelte",
     "./MaskScreen.svelte": "./src/MaskScreen.svelte",
     "./MaskSection.svelte": "./src/MaskSection.svelte",
