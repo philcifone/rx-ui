@@ -39,6 +39,8 @@
     featherScale,
     kindOf,
     opFeather,
+    opRefine,
+    refineScale,
     opOpacity,
     percent,
     type MaskKind,
@@ -223,6 +225,17 @@
     set: (v) => host.setOpsBlend(id, { opacity: v / 100 }, false),
     done: () => host.commit(),
   })}
+  {#if host.maskEdges}
+    {@render slider({
+      name: 'Refine',
+      at: refineScale.toSlider(opRefine(p)),
+      max: SLIDER_STEPS,
+      text: percent(opRefine(p)),
+      set: (v) => host.setOpsBlend(id, { refine: refineScale.fromSlider(v) }, false),
+      done: () => host.commit(),
+      title: "Settles this part onto the photo's own edges, looking this far around for them",
+    })}
+  {/if}
   {@render slider({
     name: 'Feather',
     at: featherScale.toSlider(opFeather(p)),

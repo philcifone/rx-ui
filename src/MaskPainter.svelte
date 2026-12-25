@@ -28,8 +28,8 @@
   // same setting paints a finer line on the photo. The size setting is its
   // size at fit.
   import { untrack } from 'svelte';
-  import { TINTS, addPoint, dragEnds, grab, grabHandle, pinOf, roundCoord, type Grab, type MaskOp, type Stroke } from './mask';
-  import { drawBrightness, drawStroke, meet, softEdge, type Box, type Layer } from './maskdraw';
+  import { TINTS, addPoint, dragEnds, grab, grabHandle, pinOf, roundCoord, shapeKey, type Grab, type MaskOp, type Stroke } from './mask';
+  import { drawBrightness, drawLight, drawStroke, meet, softEdge, type Box, type Layer } from './maskdraw';
   import type { MaskHost } from './maskhost';
   import { MaskView, paintMask } from './maskview';
   import {
@@ -141,11 +141,17 @@
   const scale = $derived(Math.min(dpr, Math.sqrt(MOST / Math.max(1, stage.w * stage.h))));
   const inPixels = (b: Box): Box => ({ x: b.x * scale, y: b.y * scale, w: b.w * scale, h: b.h * scale });
 
-  const view = new MaskView((op, area, s) => {
-    if (op.shape !== 'brightness' || !host.maskLight) return null;
-    const b = inPixels(visible);
-    return drawBrightness(op, host.maskLight, { x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s }, area);
-  });
+  const view = new MaskView(
+    (op, area, s) => {
+      if (op.shape !== 'brightness' || !host.maskLight) return null;
+      const b = inPixels(visible);
+      return drawBrightness(op, host.maskLight, { x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s }, area);
+    },
+    (op, area) => {
+      const settled = host.maskEdges?.get(shapeKey(op));
+      return settled ? drawLight(settled, inPixels(visible), area) : null;
+    },
+  );
   /** Where the photo was when the mask was last drawn: while the view moves,
    *  that picture moves with it, and is drawn again once it rests. */
   let drawnAt = $state.raw<{ rect: Box; stage: { w: number; h: number }; visible: string } | null>(null);
@@ -210,6 +216,11 @@
       view.reread();
       show(view.area);
     });
+  });
+  // Refined parts came. Not under a finger: they are there when it lifts.
+  $effect(() => {
+    if (!host.maskEdges?.size) return;
+    untrack(() => !live && show(view.settle()));
   });
   // Another view or color, or none.
   $effect(() => {

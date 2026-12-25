@@ -14,6 +14,9 @@ before 1.0, a change that breaks an import bumps the middle number.
   the header.
 - `MaskSection`: `maskable={false}`, for a step whose mask means nothing
   (Collage): opacity alone, and a mask it already has.
+- **Refine:** a mask part settles onto the photo's own edges. A slider beside
+  Feather, for an app whose store has `maskEdges`: each refined part as the
+  engine draws it, by its `shapeKey`. Until one comes, the part is drawn plain.
 - `ChannelLed.svelte`: a color channel's light, for the keys that pick one.
 - The mask's add menu is one grid, without headings.
 - `collage`: where a copy lands, and what a drag makes of it.

@@ -25,7 +25,7 @@ export interface MaskHost {
 
   /** Changes; `commit` false while a finger is still down. */
   updateMaskOp(id: string, index: number, patch: Partial<MaskOp>, commit?: boolean): void;
-  setOpsBlend(id: string, patch: { opacity?: number; feather?: number }, commit?: boolean): void;
+  setOpsBlend(id: string, patch: { opacity?: number; feather?: number; refine?: number }, commit?: boolean): void;
   setMaskOpKind(id: string, index: number, kind: MaskKind): void;
   toggleMaskOff(id: string, index?: number): void;
   removeMaskOps(id: string, indices: number[]): void;
@@ -59,4 +59,12 @@ export interface MaskHost {
    *  named mask reads the original photo instead, before any
    *  step: the engine does. */
   readonly maskLight: Light | null;
+  /**
+   * Each refined part as the engine draws it alone, edges and all, by its
+   * `shapeKey`, lying over what is shown of the picture. The app asks for them
+   * when a change is done (a finger lifts), and whenever refine or feather
+   * move. One made with another refine or feather will do until its own comes.
+   * An app without it has no Refine slider.
+   */
+  readonly maskEdges?: ReadonlyMap<string, Light>;
 }

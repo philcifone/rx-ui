@@ -72,6 +72,9 @@ export interface MaskCommon {
   opacity?: number;
   /** Blur of its edges, as a share of the longer side (default 0). */
   feather?: number;
+  /** How far around its edges to look for the photo's own, and settle on
+   *  them, as a share of the longer side (default 0: not at all). */
+  refine?: number;
   /** Switched off: kept, but the mask is drawn without it (D-75). */
   off?: boolean;
 }
@@ -151,6 +154,14 @@ export const emptyMask = (): Mask => ({ invert: false, op: [] });
 /** A component's opacity and feather, with their defaults filled in. */
 export const opOpacity = (op: MaskOp) => op.opacity ?? 1;
 export const opFeather = (op: MaskOp) => op.feather ?? 0;
+export const opRefine = (op: MaskOp) => op.refine ?? 0;
+
+/** What a part is before anything is done to its edge: two parts with the same
+ *  one differ only in how they are softened, refined and joined. */
+export function shapeKey(op: MaskOp): string {
+  const { mode: _m, opacity: _o, off: _off, feather: _f, refine: _r, ...shape } = op;
+  return JSON.stringify(shape);
+}
 
 export const SHAPE_LABEL: Record<MaskShape, string> = {
   brush: 'Brush',
@@ -509,6 +520,13 @@ export const FEATHER_MAX = 0.1;
 export const featherScale: SliderScale = {
   toSlider: (v) => Math.sqrt(clamp(v, 0, FEATHER_MAX) / FEATHER_MAX) * SLIDER_STEPS,
   fromSlider: (t) => roundTo(FEATHER_MAX * (t / SLIDER_STEPS) ** 2, 4),
+};
+
+/** Refine slider, 0 to 6% of the long side (the engine's most), as feather. */
+export const REFINE_MAX = 0.06;
+export const refineScale: SliderScale = {
+  toSlider: (v) => Math.sqrt(clamp(v, 0, REFINE_MAX) / REFINE_MAX) * SLIDER_STEPS,
+  fromSlider: (t) => roundTo(REFINE_MAX * (t / SLIDER_STEPS) ** 2, 4),
 };
 
 /** A share as a percentage for display: 0.0125 -> "1.3%". */

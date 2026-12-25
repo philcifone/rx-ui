@@ -41,7 +41,7 @@ const strokeKey = (s: Stroke) => {
 
 /** What a part looks like, a brush's strokes aside. */
 function keyOf(op: MaskOp): string {
-  if (op.shape === 'brush') return `brush,${op.feather ?? 0}`;
+  if (op.shape === 'brush') return `brush,${op.feather ?? 0},${op.refine ?? 0}`;
   const { mode: _m, opacity: _o, off: _f, ...looks } = op;
   return JSON.stringify(looks);
 }
@@ -64,9 +64,14 @@ export class MaskView {
   /**
    * `read` draws a part read from the picture (a brightness range) over the
    * pixels asked for, `scale` times the screen's, or gives null while it has
-   * no picture to read.
+   * no picture to read. `settled` gives a refined part as the engine draws it,
+   * edges and all, or null while that is not there: the part is then drawn
+   * without refining, and settles onto the photo's edges when it comes.
    */
-  constructor(private read: (op: MaskOp, area: Box, scale: number) => Layer | null = () => null) {}
+  constructor(
+    private read: (op: MaskOp, area: Box, scale: number) => Layer | null = () => null,
+    private settled: (op: MaskOp, area: Box) => Layer | null = () => null,
+  ) {}
 
   /** The picture moved on the screen, or its size changed. */
   place(photo: Box, canvas: Box, screen: Box): void {
@@ -119,6 +124,19 @@ export class MaskView {
     this.update(this.ops, this.invert);
   }
 
+  /** Refined parts came: they settle. Returns the pixels that changed. */
+  settle(): Box | null {
+    let some = false;
+    this.parts = this.ops.map((op, i) => {
+      const done = op.refine ? this.settled(op, this.area) : null;
+      some ||= !!done;
+      return done ? { ...this.parts[i], done } : this.parts[i];
+    });
+    if (!some) return null;
+    this.join(this.area);
+    return this.area;
+  }
+
   private draw(op: MaskOp, key: string, strokes: string[]): Part {
     const photo = scaled(this.photo, featherOf(op, this.photo).s);
     const want = needed(op, this.photo, this.canvas, this.area);
@@ -126,7 +144,8 @@ export class MaskView {
       op.shape === 'brightness'
         ? (this.read(op, want, featherOf(op, this.photo).s) ?? { ...want, v: new Float32Array(want.w * want.h) })
         : drawShape(op, photo, want);
-    return { key, strokes, shape, done: feathered(shape, op, this.photo, this.canvas, this.area) };
+    const done = (op.refine ? this.settled(op, this.area) : null) ?? feathered(shape, op, this.photo, this.canvas, this.area);
+    return { key, strokes, shape, done };
   }
 
   /** Paint one finished stroke onto a brush. */
@@ -143,7 +162,10 @@ export class MaskView {
     const reach = { x: box.x - margin - 1, y: box.y - margin - 1, w: box.w + 2 * margin + 2, h: box.h + 2 * margin + 2 };
     const at = meet(s === 1 ? (margin ? reach : box) : whole(scaled(reach, 1 / s)), this.area);
     if (!at.w || !at.h) return null;
-    const l = margin ? feathered(shape, op, this.photo, this.canvas, at) : cut(shape, at);
+    // As the engine refined it, if this is the part it saw: with a stroke on
+    // top it is not, and the new stroke shows as it was painted.
+    const done = op.refine && shape === part.shape ? this.settled(op, at) : null;
+    const l = done ?? (margin ? feathered(shape, op, this.photo, this.canvas, at) : cut(shape, at));
     for (let y = 0; y < at.h; y++) {
       part.done.v.set(l.v.subarray(y * at.w, (y + 1) * at.w), (at.y - part.done.y + y) * part.done.w + at.x - part.done.x);
     }
