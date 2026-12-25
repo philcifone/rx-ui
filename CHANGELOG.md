@@ -21,7 +21,8 @@ before 1.0, a change that breaks an import bumps the middle number.
   always one tap away, and no longer a tab of their own. They say only "In"
   and "Out". Copy, cut and paste are at the foot of Edge on a phone.
 - `depth.css`: `.one-pane`, for a pane of one color from its handle down.
-  Nothing changes without the class.
+  Nothing changes without the class. `.raised.glow`, a hardware key whose
+  icon lights (`.lit`) in place of an LED.
 - `mask`: the parts `glitchrx-core` 0.12.0 added, `ellipse`, `color`, `mask`
   and `piece`, with names and icons, so a list no longer shows blank rows.
   They are not drawn in the browser yet and have no controls. **Replaces**

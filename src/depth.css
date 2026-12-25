@@ -462,6 +462,20 @@ select:focus {
   filter: brightness(1.1);
 }
 
+/* A hardware key whose icon is its light, in place of an LED (.raised.glow,
+   for an on/off or a mode): a dark lamp while off; .lit, or under the
+   finger, it glows as an LED does. */
+.raised.glow > svg {
+  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  transition:
+    color 0.1s,
+    filter 0.1s;
+}
+.raised.glow:is(.lit, :active):not(:disabled) > svg {
+  color: var(--accent);
+  filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
 /* Flat: a bare icon, for what is always there and never the point (a sheet's
    X; Open, Settings and the theme in the top bar). Pressed, it dims. No
    ring or face when focused, as a sheet focuses its X as it opens, except
