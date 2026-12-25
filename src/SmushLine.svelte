@@ -76,7 +76,7 @@
     touch: boolean;
   } | null>(null);
   /** How long a finger holds the handle before the line moves. */
-  const HOLD_MS = 250;
+  const HOLD_MS = 150;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   /** Blocks the line has passed (down), or -1: past the title bar (up). */
   let passed = $state(0);
