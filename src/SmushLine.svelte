@@ -240,9 +240,11 @@
     let held = finger;
     const p = pane();
     if (p) {
+      // Asked of the finger, not of the held line: a home at the very foot of
+      // the pane is below where the line is held, and the list would not move.
       const { top, bottom } = showing(p);
       held = Math.max(top + INSET, Math.min(bottom - INSET, finger));
-      if (!drag.moved || (finger >= top && held < homeMid() + ceiling())) edge.reset();
+      if (!drag.moved || (finger >= top && finger < homeMid() + ceiling())) edge.reset();
       else {
         // Past the last card there is only the room the folded cards left.
         const last = children().at(-1)?.getBoundingClientRect().bottom ?? 0;
