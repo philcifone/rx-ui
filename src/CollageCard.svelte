@@ -14,7 +14,6 @@
   // down scrolls the panel. While one is in the air the others make room, and
   // the pile changes once, when it is put down.
   import Flip from '@lucide/svelte/icons/carets-to-axis-dashed-vertical';
-  import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import CopyPlus from '@lucide/svelte/icons/copy-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Move from '@lucide/svelte/icons/move';
@@ -24,9 +23,8 @@
   import { addCopy, canAdd, flipCopy, moveCopy, removeCopy } from './collage';
   import type { CollageHost, CollageMode, PieceShown } from './collagehost';
   import { tip } from './hold';
-  import { SHAPE_LABEL } from './mask';
   import type { MaskHost } from './maskhost';
-  import { SHAPES, SHAPE_ICON } from './maskicons';
+  import MaskAdd from './MaskAdd.svelte';
   import MaskScreen from './MaskScreen.svelte';
 
   interface Props {
@@ -181,18 +179,12 @@
   {/if}
   {#if starting || host.activePiece === null}
     <h4>New Cut</h4>
-    <div class="tools" role="group" aria-label="New Cut">
-      {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
-        <button class="button" onclick={() => start(() => host.cutPiece(shape))} title={SHAPE_LABEL[shape]} aria-label={SHAPE_LABEL[shape]} {@attach tip}>
-          <Icon size={18} strokeWidth={1.75} />
-        </button>
-      {/each}
-      {#if host.maskClipboard.length}
-        <button class="button" onclick={() => start(() => host.pastePiece())} title="Paste the copied mask" aria-label="Paste the copied mask" {@attach tip}>
-          <ClipboardPaste size={18} strokeWidth={1.75} />
-        </button>
-      {/if}
-    </div>
+    <MaskAdd
+      label="New Cut"
+      onadd={(shape) => start(() => host.cutPiece(shape))}
+      onpaste={() => start(() => host.pastePiece())}
+      copied={host.maskClipboard.length}
+    />
   {:else}
     <h4>Cut {host.activePiece + 1}</h4>
     {#key host.activePiece}<MaskScreen {host} inline />{/key}

@@ -344,15 +344,16 @@
           <button
             class={['button chip', { on: i === active && !adding, more: several && host.selected.includes(i), off: p.off || mask?.off }]}
             aria-pressed={i === active}
+            aria-label={SHAPE_LABEL[p.shape]}
+            title={SHAPE_LABEL[p.shape]}
             onclick={() => {
               adding = false;
               host.selectComponent(id, i);
             }}
             {@attach hold(() => host.toggleSelected(id, i), { touchOnly: true })}
           >
-            {#if !inline || ops.length > 1 || kindOf(mask, p) !== 'in'}<span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>{/if}
-            <Icon size={17} strokeWidth={1.75} />
-            {SHAPE_LABEL[p.shape]}
+            {#if ops.length > 1 || kindOf(mask, p) !== 'in'}<span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>{/if}
+            <Icon size={18} strokeWidth={1.75} />
           </button>
         {/each}
         {#if ops.length}
@@ -619,8 +620,10 @@
   .chip {
     flex: none;
     gap: 7px;
+    min-width: 48px;
     min-height: 40px;
     padding: 4px 11px;
+    justify-content: center;
     white-space: nowrap;
     user-select: none;
     -webkit-user-select: none;
