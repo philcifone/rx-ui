@@ -27,7 +27,7 @@ export interface CollageHost {
    */
   holdCopy(n: number | null): void;
   readonly held: number | null;
-  /** The Cutout key: back to the outline, in the mask tools. */
+  /** Back to its mask, in the mask tools. */
   editOutline(id: string): void;
   stopPlacing(): void;
 }

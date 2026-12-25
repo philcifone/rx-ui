@@ -12,9 +12,9 @@
   import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line';
   // Halves left and right of an upright line.
   import Flip from '@lucide/svelte/icons/carets-to-axis-dashed-vertical';
-  import Plus from '@lucide/svelte/icons/plus';
+  import CopyPlus from '@lucide/svelte/icons/copy-plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { Cover, MAX_COPIES, addCopy, frameOf, into, middleOf, moved, pinched, removeCopy, sized, tidyCopy, transformOf, turned } from './collage';
+  import { Cover, MAX_COPIES, addCopy, frameOf, into, middleOf, moveCopy, moved, pinched, removeCopy, sized, tidyCopy, transformOf, turned } from './collage';
   import type { CollageHost } from './collagehost';
   import type { CopyOf } from './lists';
   import type { Box } from './maskdraw';
@@ -84,14 +84,6 @@
   function flip() {
     if (cur && active !== null) change(active, { ...cur, flip: !cur.flip });
   }
-  function front() {
-    if (!id || active === null) return;
-    const list = plain();
-    list.push(...list.splice(active, 1));
-    host.setCopies(id, list);
-    host.activeCopy = list.length - 1;
-  }
-
   // -- Gestures ---------------------------------------------------------------
 
   type What = 'move' | 'size' | 'turn';
@@ -305,8 +297,8 @@
   {#if keysAt && cur && !busy}
     <div class="keys" role="group" aria-label="This copy" style:left="{keysAt.x}px" style:top="{keysAt.y}px">
       <button onclick={flip} aria-label="Flip" title="Flip"><Flip size={19} strokeWidth={1.75} /></button>
-      <button onclick={front} disabled={active === copies.length - 1} aria-label="To front" title="To front"><ArrowUpToLine size={19} strokeWidth={1.75} /></button>
-      <button onclick={() => addCopy(host)} disabled={copies.length >= MAX_COPIES} aria-label="Another copy" title="Another copy"><Plus size={19} strokeWidth={1.75} /></button>
+      <button onclick={() => active !== null && moveCopy(host, active, copies.length - 1)} disabled={active === copies.length - 1} aria-label="To front" title="To front"><ArrowUpToLine size={19} strokeWidth={1.75} /></button>
+      <button onclick={() => addCopy(host)} disabled={copies.length >= MAX_COPIES} aria-label="Another copy" title="Another copy"><CopyPlus size={18} strokeWidth={1.75} /></button>
       <button class="red" onclick={() => removeCopy(host)} aria-label="Remove this copy" title="Remove this copy"><Trash2 size={18} strokeWidth={1.75} /></button>
     </div>
   {/if}

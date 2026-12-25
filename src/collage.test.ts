@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Cover, SCALE_MAX, SCALE_MIN, beside, frameOf, into, moved, niceTurn, outOf, pinched, recentered, removeCopy, addCopy, sized, tidyCopy, turned } from './collage';
+import { Cover, SCALE_MAX, SCALE_MIN, beside, frameOf, into, moveCopy, moved, niceTurn, outOf, pinched, recentered, removeCopy, addCopy, sized, tidyCopy, turned } from './collage';
 import type { CollageHost } from './collagehost';
 import type { CopyOf } from './lists';
 import type { Pt } from './shapes';
@@ -88,6 +88,17 @@ describe('the list of copies', () => {
     addCopy(h);
     expect(h.piece?.copy?.map((x) => x.scale)).toEqual([2, undefined, 2]);
     expect(h.activeCopy).toBe(2);
+  });
+
+  it('is put in another order, the one moved in hand', () => {
+    const h = host([1, 2, 3].map((scale) => ({ offset: [0, 0], scale })), 1);
+    moveCopy(h, 0, 2);
+    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([2, 3, 1]);
+    expect(h.activeCopy).toBe(2);
+    moveCopy(h, 2, 0);
+    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([1, 2, 3]);
+    moveCopy(h, 1, 9);
+    expect(h.piece?.copy?.map((x) => x.scale)).toEqual([1, 2, 3]);
   });
 
   it('loses the one in hand, and takes the next', () => {

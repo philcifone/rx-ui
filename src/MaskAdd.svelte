@@ -1,9 +1,9 @@
 <script lang="ts">
-  // What a mask can be made of, in three groups, and Paste while there is
+  // What a mask can be made of, in one grid, and Paste with it while there is
   // something to paste.
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import { SHAPE_LABEL, type NewShape } from './mask';
-  import { SHAPE_GROUPS, SHAPE_ICON } from './maskicons';
+  import { SHAPES, SHAPE_ICON } from './maskicons';
 
   interface Props {
     onadd: (shape: NewShape) => void;
@@ -15,47 +15,29 @@
   let { onadd, onpaste, copied, disabled = false }: Props = $props();
 </script>
 
-<div class="menu">
-  {#each SHAPE_GROUPS as g (g.name)}
-    <div class="group" role="group" aria-label={g.name}>
-      <span class="section-label">{g.name}</span>
-      <div class="keys">
-        {#each g.shapes.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
-          <button class="button" onclick={() => onadd(shape)} {disabled}>
-            <Icon size={17} strokeWidth={1.75} />
-            <span>{SHAPE_LABEL[shape]}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
+<div class="menu" role="group" aria-label="Add to the mask">
+  {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
+    <button class="button" onclick={() => onadd(shape)} {disabled}>
+      <Icon size={17} strokeWidth={1.75} />
+      <span>{SHAPE_LABEL[shape]}</span>
+    </button>
   {/each}
   {#if copied}
-    <button class="button" onclick={onpaste} {disabled}>
-      <ClipboardPaste size={16} strokeWidth={1.75} />
-      Paste {copied} {copied === 1 ? 'part' : 'parts'}
+    <button class="button" onclick={onpaste} {disabled} title="Paste {copied} {copied === 1 ? 'part' : 'parts'}">
+      <ClipboardPaste size={17} strokeWidth={1.75} />
+      <span>Paste{copied > 1 ? ` ${copied}` : ''}</span>
     </button>
   {/if}
 </div>
 
 <style>
-  .menu,
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-
   .menu {
-    gap: 12px;
-  }
-
-  .keys {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 9px;
   }
 
-  .keys .button {
+  .button {
     flex-direction: column;
     gap: 3px;
     padding: 7px 2px;

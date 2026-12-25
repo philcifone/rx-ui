@@ -188,6 +188,18 @@ export function removeCopy(host: CollageHost): void {
   host.activeCopy = list.length > 1 ? Math.max(0, i - 1) : null;
 }
 
+/** Copy `from` goes to place `to` in the pile (the last is on top), in hand. */
+export function moveCopy(host: CollageHost, from: number, to: number): void {
+  const list = listOf(host);
+  const id = host.placing;
+  if (!id || !list[from] || !list[to]) return;
+  if (from !== to) {
+    list.splice(to, 0, ...list.splice(from, 1));
+    host.setCopies(id, list);
+  }
+  host.activeCopy = to;
+}
+
 const FLY_MS = 340;
 
 /** The first copy of a new piece comes off the original and goes to where

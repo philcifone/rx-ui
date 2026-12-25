@@ -8,8 +8,12 @@ before 1.0, a change that breaks an import bumps the middle number.
 - Collage's controls: `CollageStage.svelte` (its copies on the photo, with
   their frame, handles and keys), `CollageScreen.svelte` (the copies in the
   panel) and `CollageRow.svelte` (in the step's card). The app's store has the
-  members of `collagehost`. The outline is drawn with the mask tools:
-  `maskTarget` may give a `label`, which the screen shows for "Mask".
+  members of `collagehost`. What is copied is a mask, drawn with the mask
+  tools.
+- `ChannelLed.svelte`: a color channel's light, for the keys that pick one.
+- `HeadKey.svelte`, a header's icon key (`DoneKey` is one), and `MaskPen.svelte`,
+  the mask with a pencil.
+- The mask's add menu is one grid, without headings.
 - `collage`: where a copy lands, and what a drag makes of it.
 - `lists`: the types of a setlist's named masks and pieces, and every change
   to those lists. Replaces glitchRx's `lists.ts`.

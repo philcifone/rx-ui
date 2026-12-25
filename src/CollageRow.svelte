@@ -1,28 +1,29 @@
 <script lang="ts">
-  // A Collage step's settings, in its card: its outline, and its copies.
-  import Puzzle from '@lucide/svelte/icons/puzzle';
-  import Scissors from '@lucide/svelte/icons/scissors';
+  // A Collage step's settings, in its card: its mask (what is cut out), and
+  // its copies, with how many there are.
+  import Copy from '@lucide/svelte/icons/copy';
+  import MaskPen from './MaskPen.svelte';
 
   interface Props {
     /** How many copies it has. */
     copies: number;
-    /** Nothing is outlined yet. */
+    /** Nothing is masked yet. */
     empty: boolean;
     disabled?: boolean;
-    onoutline: () => void;
+    onmask: () => void;
     onplace: () => void;
   }
-  let { copies, empty, disabled = false, onoutline, onplace }: Props = $props();
+  let { copies, empty, disabled = false, onmask, onplace }: Props = $props();
+  const count = $derived(`${copies} ${copies === 1 ? 'copy' : 'copies'}`);
 </script>
 
 <div class="row">
-  <button class="button" {disabled} onclick={onoutline} title="Draw or change the outline">
-    <Scissors size={16} strokeWidth={1.75} /> Cutout
+  <button class="button" {disabled} onclick={onmask} title="Edit the mask: what is copied" aria-label="Edit the mask">
+    <MaskPen size={20} />
   </button>
-  <button class="button" disabled={disabled || empty} onclick={onplace} title="Place the copies">
-    <Puzzle size={16} strokeWidth={1.75} />
+  <button class="button" disabled={disabled || empty} onclick={onplace} title="Place the copies" aria-label="Place the copies: {count}">
+    <Copy size={17} strokeWidth={1.75} />
     {copies}
-    {copies === 1 ? 'copy' : 'copies'}
   </button>
 </div>
 
@@ -38,5 +39,6 @@
     justify-content: center;
     gap: 7px;
     min-height: 40px;
+    font-variant-numeric: tabular-nums;
   }
 </style>
