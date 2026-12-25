@@ -395,7 +395,7 @@
           <div class="row tight">
             <button class="plain add" onclick={() => (adding = !adding)} aria-expanded={adding}>
               <Plus size={16} strokeWidth={1.75} />
-              Add mask
+              {host.maskTarget?.label ? 'Add shape' : 'Add mask'}
             </button>
             <span class="grow"></span>
             {@render clipboard()}

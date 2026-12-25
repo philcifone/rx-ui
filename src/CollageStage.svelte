@@ -10,7 +10,8 @@
   // and `pair` say whether they took it: two fingers beside the copy zoom, and
   // one on nothing is the stage's to pan with, or to hold for the original.
   import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line';
-  import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
+  // Halves left and right of an upright line.
+  import Flip from '@lucide/svelte/icons/carets-to-axis-dashed-vertical';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Cover, MAX_COPIES, addCopy, frameOf, into, middleOf, moved, pinched, removeCopy, sized, tidyCopy, transformOf, turned } from './collage';
@@ -248,13 +249,17 @@
 
   const lifted = $derived(host.held !== null ? (copies[host.held] ?? null) : null);
   const KEYS_W = 178;
-  /** The keys, under the frame, or over it where there is no room. */
+  /** The keys, under the frame, or over it where there is no room; on the
+   *  stage whole, and gone while the copy is out of sight (zoomed in). */
   const keysAt = $derived.by(() => {
     if (!frame) return null;
-    const ys = [...frame.corners.map((p) => p[1]), frame.turn[1]].map((y) => y + rect.y);
-    const under = Math.max(...ys) + 16;
-    const y = under + 44 < stage.h ? under : Math.max(4, Math.min(...ys) - 58);
-    return { x: Math.min(stage.w - KEYS_W / 2 - 4, Math.max(KEYS_W / 2 + 4, frame.mid[0] + rect.x)), y };
+    const xs = frame.corners.map((p) => p[0] + rect.x);
+    const ys = [...frame.corners, frame.turn].map((p) => p[1] + rect.y);
+    const [left, right, top, foot] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    if (right < 0 || left > stage.w || foot < 0 || top > stage.h) return null;
+    const y = foot + 16 + 48 < stage.h ? foot + 16 : top - 58;
+    const within = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    return { x: within(frame.mid[0] + rect.x, KEYS_W / 2 + 4, stage.w - KEYS_W / 2 - 4), y: within(y, 4, stage.h - 48) };
   });
   const line = (pts: Pt[]) => pts.map((p) => `${p[0] + rect.x} ${p[1] + rect.y}`).join('L');
 </script>
@@ -299,7 +304,7 @@
 
   {#if keysAt && cur && !busy}
     <div class="keys" role="group" aria-label="This copy" style:left="{keysAt.x}px" style:top="{keysAt.y}px">
-      <button onclick={flip} aria-label="Flip" title="Flip"><FlipHorizontal2 size={19} strokeWidth={1.75} /></button>
+      <button onclick={flip} aria-label="Flip" title="Flip"><Flip size={19} strokeWidth={1.75} /></button>
       <button onclick={front} disabled={active === copies.length - 1} aria-label="To front" title="To front"><ArrowUpToLine size={19} strokeWidth={1.75} /></button>
       <button onclick={() => addCopy(host)} disabled={copies.length >= MAX_COPIES} aria-label="Another copy" title="Another copy"><Plus size={19} strokeWidth={1.75} /></button>
       <button class="red" onclick={() => removeCopy(host)} aria-label="Remove this copy" title="Remove this copy"><Trash2 size={18} strokeWidth={1.75} /></button>
