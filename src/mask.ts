@@ -235,6 +235,9 @@ export function drawn(op: MaskOp): boolean {
   return op.shape !== 'color' || !!op.color?.length;
 }
 
+/** Whether a mask is on, with a part in it that counts. */
+export const inUse = (mask: Mask | undefined): boolean => !mask?.off && !!mask?.op?.some((op) => !op.off && drawn(op));
+
 /** A short description for the component list. */
 export function opDetail(op: MaskOp): string {
   switch (op.shape) {

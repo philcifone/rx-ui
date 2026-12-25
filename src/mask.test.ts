@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inUse,
   photoFrame,
   photoRect,
   toPhoto,
@@ -337,5 +338,16 @@ describe('growScale', () => {
     expect([0, 495, 500, 508, 1000].map(growScale.fromSlider)).toEqual([-0.05, 0, 0, 0, 0.05]);
     for (const v of [-0.05, -0.0123, 0, 0.004, 0.05]) expect(growScale.fromSlider(growScale.toSlider(v))).toBeCloseTo(v, 4);
     expect([0.004, -0.02, 0].map(signedPercent)).toEqual(['+0.4%', '\u22122.0%', '0%']);
+  });
+});
+
+describe('whether a mask is in use', () => {
+  const rect: MaskOp = { shape: 'rect', mode: 'add', center: [0.5, 0.5], size: [0.5, 0.5] };
+  it('takes a part that is on and has something in it', () => {
+    expect(inUse({ op: [rect] })).toBe(true);
+    expect(inUse({ op: [{ ...rect, off: true }, rect] })).toBe(true);
+    for (const mask of [undefined, {}, { op: [] }, { off: true, op: [rect] }, { op: [{ ...rect, off: true }] }, { op: [{ shape: 'color', mode: 'add' } as MaskOp] }]) {
+      expect(inUse(mask)).toBe(false);
+    }
   });
 });
