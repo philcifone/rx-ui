@@ -3,6 +3,14 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased
+
+- The smush line dragged past its pane stays at the pane's edge, in sight, and the
+  list scrolls all the way up. It stopped with the line hidden above the pane, where
+  moving the finger scrolled the list and not the line.
+- The line follows the finger on its handle, not another one resting on the screen.
+- `edgescroll` has `showing`, what shows of a pane.
+
 ## 0.7.0 (2026-12-25)
 
 - **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for
