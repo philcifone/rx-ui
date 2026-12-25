@@ -1,5 +1,5 @@
-// Press and hold, as on iOS (SPEC 9.5): holding a step turns Edit mode on
-// or off, and holding an icon-only button shows its name. Both are Svelte
+// Press and hold, as on iOS (SPEC 9.5): holding an icon-only button
+// shows its name (a card's hold is dragrows' liftInto). Both are Svelte
 // attachments (`{@attach ...}`).
 //
 // A hold is a press that stays put for HOLD_MS. Moving more than a few

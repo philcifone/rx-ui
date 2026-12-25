@@ -3,6 +3,32 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.7.0 (2026-12-25)
+
+- **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for
+  the list) with its rules in `dragorder`. A finger holds a row for 0.2 s and it
+  lifts, by its `.grip` too, so a scroll that starts there scrolls (take
+  `touch-action: none` off the app's grip); a mouse drags from anywhere on the row.
+  Between rows it reorders; resting on a step or a group's header lights it, and
+  letting go groups them; past its group's edge it leaves. A setlist's group
+  (`locked`) moves whole and takes nothing in. Escape puts it back. **Replaces** the
+  apps' own dragging in `StepEditList.svelte`, and the hold there that left Edit mode.
+  `liftInto`, for a card's header in place of `hold`: held 0.3 s, it opens the edited
+  list with that card's row already lifted, under the same finger.
+  The looks are in `depth.css`: `.drag-gap` and `.drag-over`, set by the app, and the
+  copy under the finger.
+- `SmushLine.svelte`, from the apps' own copies: **delete yours.** It takes `host` (the
+  app), `words`, `list` and `blocks`. New: while it is dragged every card and group
+  folds to its header, and they open again as they were.
+- `SliderRow`'s `title` shows on the name too, in place of `help`, for a setting that
+  has no (i).
+- `scroll`'s `keepStill` and `toTop`: a card tapped open stays where it is while the
+  others fold, then slides to the top of its pane (glitchRx opens one step's card at a
+  time).
+- `MaskToggle` is a hardware key, its mask lit while the mask is used, in place of the
+  green chip.
+- `ListBar`'s Edit key no longer says that holding a step leaves Edit mode.
+
 ## 0.6.1 (2026-12-25)
 
 - A key whose icon is its light (`.raised.glow`) is a dim green while off, not
