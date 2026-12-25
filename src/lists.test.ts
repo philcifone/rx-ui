@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPiece, copyPieces, dropUnused, freeName, joinLists, listsOf, pileOf, withPile, type Lists, type Naming } from './lists';
+import { addPiece, copyPieces, dropUnused, freeName, joinLists, listsOf, partsIn, pileOf, usable, usersOf, withPile, type Lists, type Naming } from './lists';
 
 const coat: Lists = {
   masks: [{ name: 'Sky' }, { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] }],
@@ -99,5 +99,34 @@ describe("a step's pile of copies", () => {
     const { users, lists: after } = dropUnused(lists, [left]);
     expect(users).toEqual([{ pieces: [1, 2] }]);
     expect(xs(pileOf(after, users[0]))).toEqual([0.1, 0.4]);
+  });
+});
+
+describe('what uses what', () => {
+  const l: Lists = {
+    masks: [
+      { name: 'Sky', op: [{ shape: 'brightness', mode: 'add', low: 0.5, high: 1, soft: 0 }] },
+      { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] },
+      { name: 'Empty' },
+    ],
+    pieces: [{ mask: 2, center: [0.3, 0.4] }],
+  };
+
+  it('finds every part inside, which read the photo itself', () => {
+    expect(partsIn([{ shape: 'piece', mode: 'add', piece: 1 }], l).map((o) => o.shape)).toEqual(['piece', 'mask', 'brightness']);
+    expect(partsIn([{ shape: 'mask', mode: 'add', mask: 1 }], l)[1]).toMatchObject({ original: true });
+  });
+
+  it('counts the steps that show a mask, through a piece or another mask too', () => {
+    expect(usersOf(1, [pieceStep, {}, { mask: { op: [{ shape: 'mask', mode: 'add', mask: 1 }] } }], l)).toBe(2);
+    expect(usersOf(2, [{ pieces: [1] }], l)).toBe(1);
+    expect(usersOf(3, [{ pieces: [1] }], l)).toBe(0);
+  });
+  const pieceStep: Naming = { mask: pieceMask(1) };
+
+  it('offers no mask to itself, nor to one it uses, nor an empty one', () => {
+    expect(usable(l)).toEqual({ masks: [1, 2], pieces: [1] });
+    expect(usable(l, 1)).toEqual({ masks: [], pieces: [] });
+    expect(usable(l, 2)).toEqual({ masks: [1], pieces: [] });
   });
 });

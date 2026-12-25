@@ -200,3 +200,50 @@ export function dropUnused<T extends Naming>(l: Lists, users: T[]): { lists: Lis
     users: users.map((u) => namingWith(u, mask, piece)),
   };
 }
+
+// -- Masks and pieces used by others -------------------------------------------
+
+/**
+ * `ops`, and every part of the named masks and pieces they use, however deep.
+ * Those read the photo itself, never the picture at a step, and say so here.
+ */
+export function partsIn(ops: MaskOp[], l: Lists = {}): MaskOp[] {
+  const out: MaskOp[] = [];
+  const seen = new Set<number>();
+  const add = (list: MaskOp[], inside: boolean) => {
+    for (const op of list) {
+      out.push(inside && (op.shape === 'brightness' || op.shape === 'color') ? { ...op, original: true } : op);
+      const n = maskOf(op, l);
+      if (!n || seen.has(n)) continue;
+      seen.add(n);
+      add(l.masks?.[n - 1]?.op ?? [], true);
+    }
+  };
+  add(ops, false);
+  return out;
+}
+
+/** The named mask a part draws: its own, or its piece's outline. */
+const maskOf = (op: MaskOp, l: Lists): number | undefined =>
+  op.shape === 'mask' ? op.mask : op.shape === 'piece' ? l.pieces?.[op.piece - 1]?.mask : undefined;
+
+/** Whether `ops` use mask `n`, themselves or through another. */
+export const usesMask = (ops: MaskOp[], n: number, l: Lists): boolean => partsIn(ops, l).some((op) => maskOf(op, l) === n);
+
+/** How many of the steps and groups in `users` show mask `n`, or a piece cut
+ *  out with it. */
+export const usersOf = (n: number, users: Naming[], l: Lists): number =>
+  users.filter((u) => {
+    const cut = (u.pieces ?? []).map((piece): MaskOp => ({ shape: 'piece', mode: 'add', piece }));
+    return usesMask([...(u.mask?.op ?? []), ...cut], n, l);
+  }).length;
+
+/** The masks that can be a part of a mask: all but `within`, the one being
+ *  made (0 for a step's own), and those that use it, for that would never end. */
+export function usable(l: Lists, within = 0): { masks: number[]; pieces: number[] } {
+  const free = (n: number) => n !== within && !(within && usesMask(l.masks?.[n - 1]?.op ?? [], within, l));
+  return {
+    masks: (l.masks ?? []).flatMap((m, i) => (free(i + 1) && m.op?.length ? [i + 1] : [])),
+    pieces: (l.pieces ?? []).flatMap((p, i) => (free(p.mask) && l.masks?.[p.mask - 1]?.op?.length ? [i + 1] : [])),
+  };
+}

@@ -4,3 +4,6 @@
 # Editor leftovers
 *.swp
 *~
+
+# The fixture writer (scripts/fixtures)
+/scripts/fixtures/target/

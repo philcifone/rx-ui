@@ -2,21 +2,24 @@
 // only what it touches: a stroke being painted redraws the few pixels under
 // it, a slider one part, and only a zoom or a pan everything.
 
+import { partsIn } from './lists';
 import { TINTS, type MaskLook, type MaskOp, type Stroke, type Tint } from './mask';
 import {
   around,
   cut,
   drawShape,
   drawStroke,
-  featherOf,
-  feathered,
   joinPart,
   joinStroke,
   meet,
   needed,
+  settled,
   whole,
+  workOf,
+  worked,
   type Box,
   type Layer,
+  type Reads,
 } from './maskdraw';
 
 /** How strongly the color covers the picture where the mask is full. */
@@ -28,7 +31,7 @@ interface Part {
   key: string;
   /** A brush's strokes, each told apart, so one more is only added. */
   strokes: string[];
-  /** The shape before its feather, over the pixels `needed`. */
+  /** The shape before its edge is worked on, over the pixels `needed`. */
   shape: Layer;
   /** The part as it joins the mask, over the area. */
   done: Layer;
@@ -36,15 +39,19 @@ interface Part {
 
 const strokeKey = (s: Stroke) => {
   const p = s.points;
-  return `${s.erase ? 1 : 0},${s.size},${s.hardness},${p.length},${p[0]},${p[1]},${p.at(-2)},${p.at(-1)}`;
+  return `${s.erase ? 1 : 0},${s.size},${s.hardness},${s.flow ?? 1},${s.pressure ? (s.press ?? 'flow') : ''},${p.length},${p[0]},${p[1]},${p.at(-2)},${p.at(-1)}`;
 };
 
-/** What a part looks like, a brush's strokes aside. */
-function keyOf(op: MaskOp): string {
-  if (op.shape === 'brush') return `brush,${op.feather ?? 0},${op.refine ?? 0}`;
+/** What a part looks like, a brush's strokes aside: with what is in the named
+ *  masks and pieces it uses. */
+function keyOf(op: MaskOp, { lists = {} }: Reads): string {
+  if (op.shape === 'brush') return `brush,${op.feather ?? 0},${op.grow ?? 0},${op.refine ?? 0}`;
   const { mode: _m, opacity: _o, off: _f, ...looks } = op;
-  return JSON.stringify(looks);
+  const inside = op.shape === 'piece' ? [lists.pieces?.[op.piece - 1]] : [];
+  return JSON.stringify([looks, ...inside, ...(isReference(op) ? partsIn([op], lists) : [])]);
 }
+
+const isReference = (op: MaskOp) => op.shape === 'mask' || op.shape === 'piece';
 
 const scaled = (b: Box, s: number): Box => ({ x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s });
 
@@ -61,17 +68,8 @@ export class MaskView {
   /** A stroke being painted: its part, itself, and how much is drawn. */
   private live: { index: number; layer: Layer; points: number; erase: boolean; box: Box | null } | null = null;
 
-  /**
-   * `read` draws a part read from the picture (a brightness range) over the
-   * pixels asked for, `scale` times the screen's, or gives null while it has
-   * no picture to read. `settled` gives a refined part as the engine draws it,
-   * edges and all, or null while that is not there: the part is then drawn
-   * without refining, and settles onto the photo's edges when it comes.
-   */
-  constructor(
-    private read: (op: MaskOp, area: Box, scale: number) => Layer | null = () => null,
-    private settled: (op: MaskOp, area: Box) => Layer | null = () => null,
-  ) {}
+  /** `reads` gives what the parts are drawn from, as it is now. */
+  constructor(private readonly reads: () => Reads = () => ({})) {}
 
   /** The picture moved on the screen, or its size changed. */
   place(photo: Box, canvas: Box, screen: Box): void {
@@ -86,6 +84,7 @@ export class MaskView {
 
   /** The mask's parts now. Returns the pixels that changed. */
   update(ops: MaskOp[], invert: boolean): Box | null {
+    const reads = this.reads();
     const was = this.ops;
     let dirty: Box | null = invert !== this.invert || ops.length !== was.length ? this.area : null;
     this.invert = invert;
@@ -95,7 +94,7 @@ export class MaskView {
     this.parts = ops.map((op, i) => {
       const before = was[i];
       if (before && ((before.opacity ?? 1) !== (op.opacity ?? 1) || before.mode !== op.mode)) dirty = this.area;
-      const key = keyOf(op);
+      const key = keyOf(op, reads);
       const strokes = op.shape === 'brush' ? op.stroke.map(strokeKey) : [];
       // The part as it was, here or where a move in the list put it.
       const same = (p: Part | undefined) => p?.key === key && p.strokes.every((s, k) => s === strokes[k]);
@@ -106,7 +105,7 @@ export class MaskView {
         let box: Box | null = null;
         for (const s of op.stroke.slice(kept.strokes.length)) box = around(box, this.paint(kept.shape, s, op));
         const part = { ...kept, strokes };
-        if (box) dirty = around(dirty, this.refeather(part, op, box));
+        if (box) dirty = around(dirty, this.rework(part, op, box));
         return part;
       }
       dirty = this.area;
@@ -116,21 +115,26 @@ export class MaskView {
     return dirty;
   }
 
-  /** Forget a part read from the picture, for its new one to be drawn. */
+  /** Another picture to read came: what reads one is drawn again. */
   reread(): void {
+    const lists = this.reads().lists;
     this.parts.forEach((p, i) => {
-      if (this.ops[i]?.shape === 'brightness') p.key = '';
+      if (partsIn([this.ops[i]], lists).some((op) => op.shape === 'brightness' || op.shape === 'color')) p.key = '';
     });
     this.update(this.ops, this.invert);
   }
 
-  /** Refined parts came: they settle. Returns the pixels that changed. */
+  /** Refined parts came: they settle, on the photo's edges. Returns the pixels
+   *  that changed. */
   settle(): Box | null {
     let some = false;
+    const reads = this.reads();
     this.parts = this.ops.map((op, i) => {
-      const done = op.refine ? this.settled(op, this.area) : null;
-      some ||= !!done;
-      return done ? { ...this.parts[i], done } : this.parts[i];
+      const done = settled(op, this.photo, this.area, reads);
+      // Those inside a named mask are drawn with it.
+      const again = !done && isReference(op) && partsIn([op], reads.lists).some((q) => q !== op && q.refine && reads.edges?.(q));
+      some ||= !!done || again;
+      return done ? { ...this.parts[i], done } : again ? this.draw(op, this.parts[i].key, []) : this.parts[i];
     });
     if (!some) return null;
     this.join(this.area);
@@ -138,34 +142,31 @@ export class MaskView {
   }
 
   private draw(op: MaskOp, key: string, strokes: string[]): Part {
-    const photo = scaled(this.photo, featherOf(op, this.photo).s);
-    const want = needed(op, this.photo, this.canvas, this.area);
-    const shape =
-      op.shape === 'brightness'
-        ? (this.read(op, want, featherOf(op, this.photo).s) ?? { ...want, v: new Float32Array(want.w * want.h) })
-        : drawShape(op, photo, want);
-    const done = (op.refine ? this.settled(op, this.area) : null) ?? feathered(shape, op, this.photo, this.canvas, this.area);
+    const reads = this.reads();
+    const { s } = workOf(op, this.photo);
+    const shape = drawShape(op, scaled(this.photo, s), scaled(this.canvas, s), needed(op, this.photo, this.canvas, this.area), reads);
+    const done = settled(op, this.photo, this.area, reads) ?? worked(shape, op, this.photo, this.canvas, this.area);
     return { key, strokes, shape, done };
   }
 
   /** Paint one finished stroke onto a brush. */
   private paint(brush: Layer, s: Stroke, op: MaskOp): Box | null {
     const one: Layer = { ...brush, v: new Float32Array(brush.v.length) };
-    const box = drawStroke(one, s, scaled(this.photo, featherOf(op, this.photo).s));
+    const box = drawStroke(one, s, scaled(this.photo, workOf(op, this.photo).s));
     if (box) joinStroke(brush, one, !!s.erase, box);
     return box;
   }
 
-  /** Feather a part again where `box` of its shape changed. */
-  private refeather(part: Part, op: MaskOp, box: Box, shape = part.shape): Box | null {
-    const { s, margin } = featherOf(op, this.photo);
+  /** Work on a part's edge again where `box` of its shape changed. */
+  private rework(part: Part, op: MaskOp, box: Box, shape = part.shape): Box | null {
+    const { s, margin } = workOf(op, this.photo);
     const reach = { x: box.x - margin - 1, y: box.y - margin - 1, w: box.w + 2 * margin + 2, h: box.h + 2 * margin + 2 };
     const at = meet(s === 1 ? (margin ? reach : box) : whole(scaled(reach, 1 / s)), this.area);
     if (!at.w || !at.h) return null;
     // As the engine refined it, if this is the part it saw: with a stroke on
     // top it is not, and the new stroke shows as it was painted.
-    const done = op.refine && shape === part.shape ? this.settled(op, at) : null;
-    const l = done ?? (margin ? feathered(shape, op, this.photo, this.canvas, at) : cut(shape, at));
+    const done = shape === part.shape ? settled(op, this.photo, at, this.reads()) : null;
+    const l = done ?? (margin ? worked(shape, op, this.photo, this.canvas, at) : cut(shape, at));
     for (let y = 0; y < at.h; y++) {
       part.done.v.set(l.v.subarray(y * at.w, (y + 1) * at.w), (at.y - part.done.y + y) * part.done.w + at.x - part.done.x);
     }
@@ -199,15 +200,15 @@ export class MaskView {
     }
     const l = this.live;
     if (n === l.points) return null;
-    const box = drawStroke(l.layer, s, scaled(this.photo, featherOf(op, this.photo).s), Math.max(0, l.points - 1));
+    const box = drawStroke(l.layer, s, scaled(this.photo, workOf(op, this.photo).s), Math.max(0, l.points - 1));
     l.points = n;
     if (!box) return null;
     l.box = around(l.box, box);
     // The brush with the stroke, only around what is new.
-    const { margin } = featherOf(op, this.photo);
+    const { margin } = workOf(op, this.photo);
     const shown = cut(part.shape, { x: box.x - 2 * margin - 3, y: box.y - 2 * margin - 3, w: box.w + 4 * margin + 6, h: box.h + 4 * margin + 6 });
     joinStroke(shown, l.layer, l.erase);
-    const dirty = this.refeather(part, op, box, shown);
+    const dirty = this.rework(part, op, box, shown);
     if (dirty) this.join(dirty);
     return dirty;
   }
@@ -219,7 +220,7 @@ export class MaskView {
     const part = l && this.parts[l.index];
     const op = l && this.ops[l.index];
     if (!l?.box || !part || !op) return null;
-    const dirty = this.refeather(part, op, l.box);
+    const dirty = this.rework(part, op, l.box);
     if (dirty) this.join(dirty);
     return dirty;
   }

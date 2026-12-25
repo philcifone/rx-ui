@@ -163,6 +163,87 @@ export function stay(pts: Pt[], dx: number, dy: number, w: number, h: number): P
 }
 
 // ---------------------------------------------------------------------------
+// Ellipses
+
+export type EllipseOp = Extract<MaskOp, { shape: 'ellipse' }>;
+/** Longer sides than this the engine refuses. */
+const MAX_SIDE = 4;
+
+/** An ellipse on the screen: its axes as a rectangle's, and its three handles.
+ *  Two on the ring set its length and width; one off it, on a short line, only
+ *  turns it. Each is on the side that has room within `room` (the stage, from
+ *  the photo's corner). */
+export interface EllipseGeom extends RectGeom {
+  long: Pt;
+  wide: Pt;
+  turn: Pt;
+  /** Where the turning handle's line leaves the ring. */
+  stem: Pt;
+}
+
+export function ellipseGeom(op: Pick<EllipseOp, 'center' | 'size' | 'angle'>, w: number, h: number, room: { x: number; y: number; w: number; h: number }): EllipseGeom {
+  const g = rectGeom(op, w, h);
+  const out = (axis: Pt, by: number): Pt => [g.centre[0] + axis[0] * by, g.centre[1] + axis[1] * by];
+  const fits = ([x, y]: Pt) => x > room.x + 8 && y > room.y + 8 && x < room.x + room.w - 8 && y < room.y + room.h - 8;
+  const side = (axis: Pt, by: number, first: 1 | -1) => (fits(out(axis, first * by)) || !fits(out(axis, -first * by)) ? first : -first);
+  const top = side(g.v, g.hv + ROTATE_GAP, -1);
+  // The width's handle keeps to the other side from the turning one.
+  return { ...g, long: out(g.u, side(g.u, g.hu, 1) * g.hu), wide: out(g.v, -top * g.hv), turn: out(g.v, top * (g.hv + ROTATE_GAP)), stem: out(g.v, top * g.hv) };
+}
+
+/** What a press on an ellipse grabs; `draw` is a drag that makes it anew. */
+export type EllipseGrab = 'long' | 'wide' | 'turn' | 'move' | 'draw';
+
+/** Just its handles, checked before other components' pins. */
+export function grabEllipseHandle(g: EllipseGeom, p: Pt, tol: number): EllipseGrab | null {
+  const near = (['turn', 'long', 'wide'] as const).map((k) => ({ k, d: dist(p, g[k]) })).sort((a, b) => a.d - b.d)[0];
+  return near.d < tol ? near.k : null;
+}
+
+export function grabEllipse(g: EllipseGeom, p: Pt, tol: number): EllipseGrab {
+  const handle = grabEllipseHandle(g, p, tol);
+  if (handle) return handle;
+  const [dx, dy] = [p[0] - g.centre[0], p[1] - g.centre[1]];
+  const du = (dx * g.u[0] + dy * g.u[1]) / Math.max(1, g.hu);
+  const dv = (dx * g.v[0] + dy * g.v[1]) / Math.max(1, g.hv);
+  return du * du + dv * dv <= 1 ? 'move' : 'draw';
+}
+
+/** The ellipse after dragging what was grabbed from `start` to `p`. Close to
+ *  round, it settles on a circle. */
+export function dragEllipse(k: EllipseGrab, orig: EllipseOp, start: Pt, p: Pt, w: number, h: number, snap = false): Pick<EllipseOp, 'center' | 'size' | 'angle'> {
+  const long = Math.max(w, h);
+  const g = rectGeom(orig, w, h);
+  const { center, size, angle = 0 } = orig;
+  const across = (axis: Pt) => roundCoord(Math.min(MAX_SIDE, Math.max(4, 2 * Math.abs((p[0] - g.centre[0]) * axis[0] + (p[1] - g.centre[1]) * axis[1])) / long));
+  const settle = (v: number, other: number) => (Math.abs(v - other) < other * 0.04 ? other : v);
+  switch (k) {
+    case 'long':
+      return { center, size: [settle(across(g.u), size[1]), size[1]], angle };
+    case 'wide':
+      return { center, size: [size[0], settle(across(g.v), size[0])], angle };
+    case 'turn': {
+      const at = (q: Pt) => (Math.atan2(q[1] - g.centre[1], q[0] - g.centre[0]) * 180) / Math.PI;
+      return { center, size, angle: niceAngle(angle + at(p) - at(start), snap) };
+    }
+    case 'move':
+      return dragRect({ kind: 'move' }, { ...orig, shape: 'rect' }, start, p, w, h);
+    case 'draw': {
+      const next = dragRect({ kind: 'draw' }, { ...orig, shape: 'rect' }, start, p, w, h);
+      return { ...next, size: [next.size[0], settle(next.size[1], next.size[0])] };
+    }
+  }
+}
+
+/** A handle tapped twice: the turning one levels it, one on the ring makes it a
+ *  circle as wide as that one has it. */
+export function tapEllipse(k: EllipseGrab, { size, angle = 0 }: EllipseOp): Pick<EllipseOp, 'size' | 'angle'> | null {
+  if (k === 'turn') return { size, angle: 0 };
+  if (k === 'long') return { size: [size[0], size[0]], angle };
+  return k === 'wide' ? { size: [size[1], size[1]], angle } : null;
+}
+
+// ---------------------------------------------------------------------------
 // Pen paths
 
 export const isSmooth = (q: PathPoint) => q.length === 4;
@@ -365,4 +446,56 @@ export function pathPin(points: PathPoint[], w: number, h: number): Pt | null {
   if (!points.length) return null;
   const s = points.reduce((acc, q) => [acc[0] + q[0], acc[1] + q[1]], [0, 0]);
   return [(s[0] / points.length) * w, (s[1] / points.length) * h];
+}
+
+// ---------------------------------------------------------------------------
+// Loops: a line drawn by hand, as a pen path
+
+/** Fewer points along the same line, none of it `tol` pixels off (Ramer, 1972;
+ *  Douglas and Peucker, 1973). */
+function simplify(pts: Pt[], tol: number): Pt[] {
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const len2 = dx * dx + dy * dy;
+  let [far, at] = [0, 0];
+  pts.forEach((p, i) => {
+    const t = len2 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+    const d = dist(p, [a[0] + t * dx, a[1] + t * dy]);
+    if (d > far) [far, at] = [d, i];
+  });
+  if (far <= tol) return [a, b];
+  return [...simplify(pts.slice(0, at + 1), tol).slice(0, -1), ...simplify(pts.slice(at), tol)];
+}
+
+/** How far a loop's points may stray from the line drawn, in pixels. */
+const LOOP_TOLERANCE = 2.5;
+
+/**
+ * A line drawn round something (display pixels) as a pen path: few points,
+ * smooth but at real corners. Null if it goes round nothing.
+ */
+export function loopPath(raw: Pt[], w: number, h: number, tol = LOOP_TOLERANCE): PathPoint[] | null {
+  if (raw.length < 3) return null;
+  // In two halves, split where it is farthest from its start: its ends meet,
+  // and a line from one to the other says nothing.
+  let far = 0;
+  raw.forEach((p, i) => dist(p, raw[0]) > dist(raw[far], raw[0]) && (far = i));
+  if (dist(raw[far], raw[0]) < 8) return null;
+  const pts = [...simplify(raw.slice(0, far + 1), tol).slice(0, -1), ...simplify([...raw.slice(far), raw[0]], tol).slice(0, -1)];
+  // Where the finger came back to its start, one point is enough.
+  while (pts.length > 3 && dist(pts[pts.length - 1], pts[0]) < 14) pts.pop();
+  const n = pts.length;
+  if (n < 3) return null;
+  return pts.map((q, i) => {
+    const [a, b] = [pts[(i + n - 1) % n], pts[(i + 1) % n]];
+    const [la, lb] = [dist(a, q) || 1, dist(q, b) || 1];
+    const from: Pt = [(q[0] - a[0]) / la, (q[1] - a[1]) / la];
+    const on: Pt = [(b[0] - q[0]) / lb, (b[1] - q[1]) / lb];
+    // Turning by nearly a right angle or more, it is a corner.
+    if (from[0] * on[0] + from[1] * on[1] < 0.05) return frac(q, w, h);
+    const t: Pt = [from[0] + on[0], from[1] + on[1]];
+    const k = (Math.min(la, lb) * 0.36) / Math.hypot(...t);
+    return [...frac(q, w, h), ...frac([q[0] + t[0] * k, q[1] + t[1] * k], w, h)];
+  });
 }

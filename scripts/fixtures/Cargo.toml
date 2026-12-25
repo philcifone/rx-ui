@@ -1,0 +1,13 @@
+# Writes src/fixtures/parts.json: masks as the engine draws them, which
+# src/maskdraw.ts must match (`just fixtures`). Not part of the package.
+[package]
+name = "mask-fixtures"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+glitchrx-core = { git = "https://github.com/philcifone/glitchrx.git", tag = "core-v0.12.0-alpha.2", default-features = false }
+serde_json = "1"
+
+[workspace]

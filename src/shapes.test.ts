@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { dragEllipse, ellipseGeom, grabEllipse, loopPath, tapEllipse, type EllipseOp,
   stay,
   dragRect,
   grabPath,
@@ -151,5 +151,62 @@ describe('shapes stay on the photo', () => {
   it('what is already outside is left there, and can come back', () => {
     expect(stay([[-15, 20]], -5, 0, 100, 80)).toEqual([0, 0]);
     expect(stay([[-15, 20]], 40, 0, 100, 80)).toEqual([40, 0]);
+  });
+});
+
+describe('an ellipse', () => {
+  const op: EllipseOp = { shape: 'ellipse', mode: 'add', center: [0.5, 0.5], size: [0.4, 0.2], angle: 0 };
+  const room = { x: 0, y: 0, w: 600, h: 400 };
+  const g = ellipseGeom(op, 600, 400, room);
+
+  it('has two handles on its ring and one off it, on the side with room', () => {
+    expect([g.long, g.wide, g.turn, g.stem]).toEqual([[420, 200], [300, 260], [300, 110], [300, 140]]);
+    const high = ellipseGeom({ ...op, center: [0.9, 0.1] }, 600, 400, room);
+    expect(high.long[0]).toBeLessThan(540);
+    expect(high.turn[1]).toBeGreaterThan(high.centre[1]);
+    expect(high.wide[1]).toBeLessThan(high.centre[1]);
+  });
+
+  it('is grabbed by a handle, inside, or drawn anew', () => {
+    const at = (x: number, y: number) => grabEllipse(g, [x, y], 10);
+    expect([at(418, 204), at(300, 255), at(300, 112), at(330, 210), at(410, 250)]).toEqual(['long', 'wide', 'turn', 'move', 'draw']);
+  });
+
+  it('changes one thing by each handle, and settles on a circle', () => {
+    expect(dragEllipse('long', op, g.long, [480, 230], 600, 400)).toEqual({ center: [0.5, 0.5], size: [0.6, 0.2], angle: 0 });
+    expect(dragEllipse('wide', op, g.wide, [300, 318], 600, 400).size).toEqual([0.4, 0.4]);
+    expect(dragEllipse('turn', op, g.turn, [390, 200], 600, 400)).toEqual({ center: [0.5, 0.5], size: [0.4, 0.2], angle: 90 });
+  });
+
+  it('is leveled, or made round, by tapping a handle twice', () => {
+    const turned = { ...op, angle: 20 };
+    expect(tapEllipse('turn', turned)).toEqual({ size: [0.4, 0.2], angle: 0 });
+    expect(tapEllipse('wide', turned)).toEqual({ size: [0.2, 0.2], angle: 20 });
+    expect(tapEllipse('move', turned)).toBeNull();
+  });
+});
+
+describe('a loop', () => {
+  const round = (n: number, r: number): [number, number][] => Array.from({ length: n }, (_, i) => [300 + r * Math.cos((6.1 * i) / n), 200 + r * Math.sin((6.1 * i) / n)]);
+
+  it('becomes a few smooth points close to the line', () => {
+    const path = loopPath(round(200, 100), 600, 400)!;
+    expect(path.length).toBeLessThan(20);
+    expect(path.every((p) => p.length === 4)).toBe(true);
+    for (const s of sides(path, 600, 400)) {
+      const [x, y] = onSide(s, 0.5);
+      expect(Math.abs(Math.hypot(x - 300, y - 200) - 100)).toBeLessThan(4);
+    }
+  });
+
+  it('keeps real corners', () => {
+    const line = (a: [number, number], b: [number, number]): [number, number][] => Array.from({ length: 20 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / 20, a[1] + ((b[1] - a[1]) * i) / 20]);
+    const square = [...line([100, 100], [300, 100]), ...line([300, 100], [300, 300]), ...line([300, 300], [100, 300]), ...line([100, 300], [100, 100])];
+    expect(loopPath(square, 600, 400)!.map((p) => p.length)).toEqual([2, 2, 2, 2]);
+  });
+
+  it('is nothing for a tap or a wobble', () => {
+    expect(loopPath([[1, 1]], 600, 400)).toBeNull();
+    expect(loopPath([[1, 1], [3, 2], [2, 4]], 600, 400)).toBeNull();
   });
 });
