@@ -337,14 +337,15 @@
             }}
             {@attach hold(() => host.toggleSelected(id, i), { touchOnly: true })}
           >
-            <span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>
+            {#if !inline || ops.length > 1 || kindOf(mask, p) !== 'in'}<span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>{/if}
             <Icon size={17} strokeWidth={1.75} />
             {SHAPE_LABEL[p.shape]}
           </button>
         {/each}
         {#if ops.length}
-          <button class={['button chip', { on: adding }]} onclick={() => (adding = !adding)} aria-expanded={adding} aria-label="Add a part" title="Add a part">
+          <button class={['button chip', { on: adding }]} onclick={() => (adding = !adding)} aria-expanded={adding} aria-label={inline ? undefined : 'Add a part'} title="Add a part">
             <Plus size={18} strokeWidth={1.75} />
+            {#if inline}Add to cut{/if}
           </button>
         {/if}
       </div>

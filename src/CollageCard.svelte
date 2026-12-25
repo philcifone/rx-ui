@@ -4,9 +4,9 @@
   // move. Leaving Cuts (its key again, or Done) turns Move on; leaving Move
   // turns both off, and the photo is a photo again.
   //
-  // Cuts: under New Cut, a key for each mask tool, each press of which starts
-  // another piece; the pieces; and under the number of the one in hand, its
-  // mask's parts and their settings. Move: a tile for each
+  // Cuts: a tile for each piece, and a key for another. Under them, the mask's
+  // parts and settings of the piece in hand, or, for another (and while there
+  // is none), a key for each mask tool. Move: a tile for each
   // copy, in the order they lie (the last on top), dragged into another order,
   // and what can be done with the one in hand.
   //
@@ -16,6 +16,7 @@
   import Flip from '@lucide/svelte/icons/carets-to-axis-dashed-vertical';
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import CopyPlus from '@lucide/svelte/icons/copy-plus';
+  import Plus from '@lucide/svelte/icons/plus';
   import Move from '@lucide/svelte/icons/move';
   import Scissors from '@lucide/svelte/icons/scissors';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -50,6 +51,20 @@
   $effect(() => {
     if (works) root?.closest('article')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
+
+  /** The tools for another piece are open, in place of the one in hand's. */
+  let starting = $state(false);
+  $effect(() => {
+    if (mode !== 'cut') starting = false;
+  });
+  function start(cut: () => void) {
+    starting = false;
+    cut();
+  }
+  function pick(i: number) {
+    starting = false;
+    host.pickPiece(i);
+  }
 
   const pile = $derived(mode === 'move' ? host.pile : []);
   const cutOf = (p: PieceShown | undefined) => (p?.cut && p.cut !== 'empty' ? p.cut : null);
@@ -150,30 +165,35 @@
 </div>
 
 {#if mode === 'cut'}
-  <h4>New Cut</h4>
-  <div class="tools" role="group" aria-label="New Cut">
-    {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
-      <button class="button" onclick={() => host.cutPiece(shape)} title={SHAPE_LABEL[shape]} aria-label={SHAPE_LABEL[shape]} {@attach tip}>
-        <Icon size={18} strokeWidth={1.75} />
-      </button>
-    {/each}
-    {#if host.maskClipboard.length}
-      <button class="button" onclick={() => host.pastePiece()} title="Paste the copied mask" aria-label="Paste the copied mask" {@attach tip}>
-        <ClipboardPaste size={18} strokeWidth={1.75} />
-      </button>
-    {/if}
-  </div>
   {#if host.collagePieces.length}
     <div class="tiles" role="group" aria-label="Cuts">
       {#each host.collagePieces as p, i (i)}
-        <button class={['button tile', { on: i === host.activePiece }]} aria-pressed={i === host.activePiece} aria-label="Cut {i + 1}" onclick={() => host.pickPiece(i)}>
+        <button class={['button tile', { on: i === host.activePiece && !starting }]} aria-pressed={i === host.activePiece} aria-label="Cut {i + 1}" onclick={() => pick(i)}>
           {@render thumb(p)}
           {i + 1}
         </button>
       {/each}
+      <button class={['button start', { on: starting }]} aria-expanded={starting} aria-label="New cut" title="New cut" onclick={() => (starting = !starting)} {@attach tip}>
+        <Scissors size={18} strokeWidth={1.75} />
+        <Plus size={14} strokeWidth={2.25} />
+      </button>
     </div>
   {/if}
-  {#if host.activePiece !== null}
+  {#if starting || host.activePiece === null}
+    <h4>New Cut</h4>
+    <div class="tools" role="group" aria-label="New Cut">
+      {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
+        <button class="button" onclick={() => start(() => host.cutPiece(shape))} title={SHAPE_LABEL[shape]} aria-label={SHAPE_LABEL[shape]} {@attach tip}>
+          <Icon size={18} strokeWidth={1.75} />
+        </button>
+      {/each}
+      {#if host.maskClipboard.length}
+        <button class="button" onclick={() => start(() => host.pastePiece())} title="Paste the copied mask" aria-label="Paste the copied mask" {@attach tip}>
+          <ClipboardPaste size={18} strokeWidth={1.75} />
+        </button>
+      {/if}
+    </div>
+  {:else}
     <h4>Cut {host.activePiece + 1}</h4>
     {#key host.activePiece}<MaskScreen {host} inline />{/key}
   {/if}
@@ -269,6 +289,16 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+  .start {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 44px;
+    padding: 3px 11px;
+    color: var(--accent);
+  }
+  .start.on,
   .tile.on {
     --under: color-mix(in srgb, var(--accent) 22%, var(--card));
     background: var(--under);
