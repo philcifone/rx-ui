@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.8.0 (2026-12-25)
 
 - **The crop screen,** `CropScreen.svelte`, with Crop, Straighten, Perspective and
   guided lines, from photoRx's. It takes `host` (what `crophost` lists). Its angle and
