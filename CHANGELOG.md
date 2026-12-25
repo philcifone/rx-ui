@@ -21,6 +21,8 @@ before 1.0, a change that breaks an import bumps the middle number.
   folds to its header, and they open again as they were.
 - `SliderRow`'s `title` shows on the name too, in place of `help`, for a setting that
   has no (i).
+- `scroll`'s `keepStill`: a card tapped open stays where it is while the others fold
+  (glitchRx opens one step's card at a time).
 - `ListBar`'s Edit key no longer says that holding a step leaves Edit mode.
 
 ## 0.6.1 (2026-12-25)
