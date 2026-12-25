@@ -23,6 +23,7 @@
     "./InfoKey.svelte": "./src/InfoKey.svelte",
     "./RangeInput.svelte": "./src/RangeInput.svelte",
     "./SliderRow.svelte": "./src/SliderRow.svelte",
+    "./ListBar.svelte": "./src/ListBar.svelte",
     "./MaskList.svelte": "./src/MaskList.svelte",
     "./MaskPainter.svelte": "./src/MaskPainter.svelte",
     "./MaskScreen.svelte": "./src/MaskScreen.svelte",

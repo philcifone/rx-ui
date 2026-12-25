@@ -19,6 +19,7 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/mask`, `rx-ui/shapes` | A mask's types, its list's rules, and the geometry of its handles. |
 | `rx-ui/maskdraw`, `rx-ui/maskview` | A mask drawn in the browser with the engine's own math, and kept part by part so a stroke redraws only what it touches. |
 | `rx-ui/SliderRow.svelte`, `rx-ui/InfoKey.svelte`, `rx-ui/RangeInput.svelte` | A setting on one line: its name, slider and value, with its explanation behind a tiny (i). The slider alone. |
+| `rx-ui/ListBar.svelte` | The list's title bar: its name, the keys that fold and edit it, and what is smushed. |
 | `rx-ui/AddMaskKey.svelte` | Add mask, lit while there is one in use. |
 | `rx-ui/MaskToggle.svelte`, `rx-ui/DualRange.svelte` | A mask's switch; the two-ended slider. |
 | `rx-ui/slider`, `rx-ui/scroll` | Slider scales; scrolling one box, not the page. |
