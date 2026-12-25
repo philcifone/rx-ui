@@ -31,6 +31,7 @@
     onchange?: () => void;
     onreset?: () => void;
     onkeydown?: (e: KeyboardEvent) => void;
+    at?: (pos: number) => unknown;
     disabled?: boolean;
     /** On hover, over the name and the slider: `help`'s place without an (i). */
     title?: string;
@@ -69,6 +70,7 @@
     onchange = () => {},
     onreset,
     onkeydown,
+    at,
     disabled = false,
     title,
     value,
@@ -102,7 +104,7 @@
   {#if children}
     {@render children()}
   {:else}
-    <RangeInput {pos} {max} {defaultPos} {middle} {label} {title} {disabled} valuetext={value} {oninput} {onchange} {onreset} {onkeydown} />
+    <RangeInput {pos} {max} {defaultPos} {middle} {label} {title} {disabled} valuetext={value} {oninput} {onchange} {onreset} {onkeydown} {at} />
   {/if}
   {#if field}
     <span class="value">

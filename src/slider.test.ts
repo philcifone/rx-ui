@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SLIDER_STEPS, percentScale, rowsScale, sliderScale } from './slider';
+import { nudge, SLIDER_STEPS, percentScale, rowsScale, sliderScale } from './slider';
 
 describe('sliderScale', () => {
   it('is linear for small integer ranges', () => {
@@ -75,5 +75,25 @@ describe('rowsScale', () => {
     for (const v of [0.25, 0.33, 0.5, 1, 6.5]) {
       expect(rowsScale.fromSlider(rowsScale.toSlider(v))).toBeCloseTo(v, 1);
     }
+  });
+});
+
+describe('nudge', () => {
+  it('goes to the next value, not the next position', () => {
+    // 1 to 10 over a thousand positions: about a hundred for each value.
+    const s = sliderScale(1, 10, true);
+    const at = (p: number) => s.fromSlider(p);
+    const step = (v: number, dir: number, times = 1) => at(nudge(s.toSlider(v), dir, times, SLIDER_STEPS, at));
+    expect(step(4, 1)).toBe(5);
+    expect(step(4, -1)).toBe(3);
+    expect(step(4, 1, 3)).toBe(7);
+    expect(step(9, 1, 10)).toBe(10);
+    expect(step(1, -1)).toBe(1);
+  });
+
+  it('is one position when each is a value', () => {
+    expect(nudge(50, 1, 1, 100)).toBe(51);
+    expect(nudge(50, -1, 10, 100)).toBe(40);
+    expect(nudge(100, 1, 1, 100)).toBe(100);
   });
 });

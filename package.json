@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -14,6 +14,7 @@
     "./ChannelLed.svelte": "./src/ChannelLed.svelte",
     "./CollageCard.svelte": "./src/CollageCard.svelte",
     "./CollageStage.svelte": "./src/CollageStage.svelte",
+    "./CropScreen.svelte": "./src/CropScreen.svelte",
     "./DoneKey.svelte": "./src/DoneKey.svelte",
     "./EditBar.svelte": "./src/EditBar.svelte",
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
@@ -32,8 +33,11 @@
     "./ShakeRow.svelte": "./src/ShakeRow.svelte",
     "./SmushLine.svelte": "./src/SmushLine.svelte",
     "./Toolbox.svelte": "./src/Toolbox.svelte",
+    "./XMark.svelte": "./src/XMark.svelte",
     "./collage": "./src/collage.ts",
     "./collagehost": "./src/collagehost.ts",
+    "./crop": "./src/crop.ts",
+    "./crophost": "./src/crophost.ts",
     "./dragorder": "./src/dragorder.ts",
     "./dragrows": "./src/dragrows.ts",
     "./hold": "./src/hold.ts",
@@ -48,6 +52,7 @@
     "./shapes": "./src/shapes.ts",
     "./rowfit": "./src/rowfit.ts",
     "./slider": "./src/slider.ts",
+    "./tilt": "./src/tilt.ts",
     "./words": "./src/words.ts"
   },
   "files": [

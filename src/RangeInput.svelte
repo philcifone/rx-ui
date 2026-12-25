@@ -3,8 +3,11 @@
   //   - a small tick under the track marks the default
   //   - dragging near it snaps onto it (lightly: within SNAP positions)
   //   - a double tap (or double click) puts it back on the default
+  //   - the arrow keys move it by one value (Shift: ten) while it is in hand,
+  //     clicked or tabbed to; left and right also while the mouse is over it
   // The parent maps positions to values; this only deals in positions.
-  import { SLIDER_STEPS } from './slider';
+  import { onMount } from 'svelte';
+  import { SLIDER_STEPS, nudge, underMouse } from './slider';
 
   let {
     pos,
@@ -16,6 +19,7 @@
     onreset,
     valuetext,
     onkeydown,
+    at,
     middle = false,
     title,
     disabled = false,
@@ -37,6 +41,9 @@
     valuetext?: string;
     /** Keys of the parent's own (the Raw sliders step by their unit). */
     onkeydown?: (e: KeyboardEvent) => void;
+    /** The value at a position, for an arrow key to go to the next one: several
+     *  positions may share a value. Without it a position is a value. */
+    at?: (pos: number) => unknown;
     /** Its zero is in the middle, and it fills from there. */
     middle?: boolean;
     title?: string;
@@ -78,6 +85,9 @@
   let lastTap = { t: 0, x: 0, y: 0 };
   function pointerdown(e: PointerEvent) {
     dragging = true;
+    // Safari and WebKitGTK do not focus a clicked slider, and the arrow keys
+    // are the focused one's.
+    if (e.pointerType === 'mouse') box.focus({ preventScroll: true });
     if (!onreset) return;
     const now = e.timeStamp;
     const near = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_PX;
@@ -91,12 +101,43 @@
     lastTap = { t: now, x: e.clientX, y: e.clientY };
   }
 
+  // Arrow keys. The step is the value's, not the position's: a thousand
+  // positions over 1 to 10 would take a hundred presses each. The change is
+  // done (one undo step) when the key is let go.
+  let box: HTMLInputElement;
+  let stepped = false;
+
+  function key(e: KeyboardEvent) {
+    if (onkeydown) return onkeydown(e);
+    const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const p = nudge(pos, dir, e.shiftKey ? 10 : 1, max, at);
+    if (p === pos) return;
+    stepped = true;
+    oninput(p);
+  }
+
+  function settle() {
+    if (!stepped) return;
+    stepped = false;
+    onchange();
+  }
+
+  // Under the mouse: the keys come to the page, not to the slider.
+  function enter(e: PointerEvent) {
+    if (e.pointerType === 'mouse' && !disabled) underMouse.set(box, key, settle);
+  }
+  const leave = () => underMouse.clear(box);
+  onMount(() => leave);
+
   // After the lifting finger's own change event, which comes first.
   const release = () => setTimeout(() => (resetting = dragging = false), 0);
 </script>
 
 <span class="wrap">
   <input
+    bind:this={box}
     type="range"
     min="0"
     {max}
@@ -117,7 +158,11 @@
     onpointercancel={release}
     aria-label={label}
     aria-valuetext={valuetext}
-    {onkeydown}
+    onkeydown={key}
+    onkeyup={settle}
+    onblur={settle}
+    onpointerenter={enter}
+    onpointerleave={leave}
     title={title ?? (onreset ? 'Double tap for the default' : undefined)}
   />
   {#if defaultPos !== null}

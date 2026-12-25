@@ -105,3 +105,63 @@ export const pxScale: SliderScale = (() => {
     fromSlider: (t) => clamp(Math.round(Math.exp(lo + (t / SLIDER_STEPS) * (hi - lo))), 1, 2000),
   };
 })();
+
+/**
+ * The position an arrow key goes to from `pos`: the next one that gives another
+ * value (`at`), `times` over, or the end of the slider.
+ */
+export function nudge(pos: number, dir: number, times: number, max: number, at: (pos: number) => unknown = Math.round): number {
+  let p = clamp(Math.round(pos), 0, max);
+  let last = at(pos);
+  for (let i = 0; i < times; i++) {
+    do p += dir;
+    while (p > 0 && p < max && at(p) === last);
+    if (p <= 0 || p >= max) return clamp(p, 0, max);
+    last = at(p);
+  }
+  return p;
+}
+
+/**
+ * The slider under the mouse, which the left and right keys move wherever the
+ * focus is (up and down scroll the page), but for a box being typed in. One
+ * listener for them all, only while there is one. It takes the key before the
+ * page does (the capture phase); an app that listens there too asks `active`
+ * first.
+ */
+export const underMouse = (() => {
+  type Key = (e: KeyboardEvent) => void;
+  let now: { el: Element; key: Key; settle: () => void } | null = null;
+  const sideways = (e: KeyboardEvent) => e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  const typing = (t: EventTarget | null) =>
+    t instanceof HTMLElement && (t.isContentEditable || t.matches('textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])'));
+  const takes = (e: KeyboardEvent) => !!now && sideways(e) && !typing(e.target);
+  const down = (e: KeyboardEvent) => {
+    if (!takes(e)) return;
+    now!.key(e);
+    if (e.defaultPrevented) e.stopPropagation();
+  };
+  const up = (e: KeyboardEvent) => {
+    if (sideways(e)) now?.settle();
+  };
+  const listen = (on: boolean) => {
+    const f = on ? 'addEventListener' : 'removeEventListener';
+    window[f]('keydown', down as EventListener, true);
+    window[f]('keyup', up as EventListener, true);
+  };
+  return {
+    set(el: Element, key: Key, settle: () => void) {
+      if (now) now.settle();
+      else listen(true);
+      now = { el, key, settle };
+    },
+    clear(el: Element) {
+      if (now?.el !== el) return;
+      now.settle();
+      now = null;
+      listen(false);
+    },
+    /** Whether a slider under the mouse takes this key. */
+    active: takes,
+  };
+})();
