@@ -10,6 +10,8 @@
 //   the picture can follow; only letting go is a change to undo (`drop`).
 // - Resting over the middle of a step or a group's header lights it, and
 //   letting go then groups them.
+// - The list can open under a finger already down: `liftInto`, on a card's
+//   header, is held, turns the edited list on, and the row is in the hand.
 // - Escape, or a touch the system takes away, puts everything back.
 //
 // The list is an element with a `[data-drag="step:ID"]` for each loose step, a
@@ -25,7 +27,10 @@ import { EdgeScroll } from './edgescroll';
 export type { Held } from './dragorder';
 
 /** How long a finger holds a row before it lifts. */
-export const LIFT_MS = 300;
+export const LIFT_MS = 200;
+/** How long it holds a card before the edited list opens with it: longer, as
+ *  that changes the whole panel. */
+export const CARD_MS = 300;
 /** How long the row rests on another before they group. */
 const REST_MS = 400;
 /** Moving this much is not resting; nor, before the lift, holding. */
@@ -52,14 +57,81 @@ export interface RowsHost<T extends Ordered> {
   /** Let go: this order for good, in history, with `join`'s two steps (they are
    *  together already) made a group. Not called when nothing changed. */
   drop(steps: T[], join?: [string, string]): void;
-  /** What letting go over it does: "Group with Echo", "Add to Wash". */
-  label(over: Held): string;
+  /** What letting go over this step does: "Group with Echo". A group says it
+   *  by lighting up whole. */
+  label(step: string): string;
+  /** Held on a card and let go without moving (see liftInto). */
+  onstill?(held: Held): void;
   /** Bars over the list's scrolling pane, at its top and foot. */
   bars?(): { above?: Element | null; below?: Element | null };
 }
 
 /** Presses inside these are theirs. */
 const NOT = '.rename, .rename-field';
+
+/** A finger (or a mouse) already down, handed to the list that just opened. */
+interface Carried {
+  id: number;
+  held: Held;
+  from: HTMLElement;
+  x: number;
+  y: number;
+  touch: boolean;
+  /** How far down the card's header it is. */
+  into: number;
+}
+/** The lists on the page, by what takes a carried row. */
+const lists = new Set<(c: Carried) => void>();
+
+/**
+ * For a card's header: held, `begin` turns the edited list on, and the card's
+ * row is lifted there, under the same finger. Presses in `ignore` are left alone.
+ */
+export function liftInto(held: Held, begin: () => void, ignore?: string): Attachment<HTMLElement> {
+  return (node) => {
+    let at: Carried | null = null;
+    let timer = 0;
+    const stop = () => {
+      clearTimeout(timer);
+      at = null;
+      node.classList.remove('pressing');
+    };
+    const down = (e: PointerEvent) => {
+      const from = e.target as HTMLElement;
+      if (e.button !== 0 || !e.isPrimary || (ignore && from.closest(ignore))) return;
+      stop();
+      at = { id: e.pointerId, held, from, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', into: e.clientY - node.getBoundingClientRect().top };
+      node.classList.add('pressing');
+      timer = window.setTimeout(() => {
+        const c = at!;
+        stop();
+        begin();
+        flushSync(); // the list is there now
+        [...lists].at(-1)?.(c);
+      }, CARD_MS);
+    };
+    const move = (e: PointerEvent) => {
+      if (at && e.pointerId === at.id && Math.hypot(e.clientX - at.x, e.clientY - at.y) > SLOP) stop();
+    };
+    const menu = (e: Event) => at && e.preventDefault();
+    // As in dragRows: a touch's moves can be cancelled only if this was here
+    // when it began.
+    const still = () => {};
+    node.addEventListener('pointerdown', down);
+    node.addEventListener('pointermove', move);
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(n, stop);
+    node.addEventListener('contextmenu', menu);
+    node.addEventListener('touchmove', still, { passive: false });
+    return () => {
+      stop();
+      node.removeEventListener('pointerdown', down);
+      node.removeEventListener('pointermove', move);
+      for (const n of ['pointerup', 'pointercancel', 'pointerleave']) node.removeEventListener(n, stop);
+      node.removeEventListener('contextmenu', menu);
+      node.removeEventListener('touchmove', still);
+    };
+  };
+}
 
 /** For the list's element: `{@attach dragRows(host)}`. */
 export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLElement> {
@@ -79,6 +151,8 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       home: string | undefined;
       rest: { on: Held; y: number; since: number } | null;
       lit: Held | null;
+      /** Where it was lifted, until it has moved: no scrolling at the edges. */
+      from: number | null;
       raf: number;
     } | null = null;
     let landing: (() => void) | null = null;
@@ -135,7 +209,17 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       landing?.();
       drop();
       const touch = e.pointerType !== 'mouse';
-      press = { id: e.pointerId, held: { kind, id }, from, x: e.clientX, y: e.clientY, touch, timer: 0 };
+      hold({ id: e.pointerId, held: { kind, id }, from, x: e.clientX, y: e.clientY, touch });
+      if (from.closest('.grip')) {
+        e.preventDefault();
+        lift();
+      } else if (touch) press!.timer = window.setTimeout(lift, LIFT_MS);
+    }
+
+    /** Follow this finger or mouse from here on. */
+    function hold(p: Omit<Carried, 'into'>) {
+      press = { ...p, timer: 0 };
+      const { from, touch } = press;
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', lost);
@@ -147,10 +231,47 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
         from.addEventListener('touchend', fingerUp);
         from.addEventListener('touchcancel', back);
       }
-      if (from.closest('.grip')) {
-        e.preventDefault();
-        lift();
-      } else if (touch) press.timer = window.setTimeout(lift, LIFT_MS);
+    }
+
+    /**
+     * A card held elsewhere is this list's row now. The list is scrolled to put
+     * the row under the finger, with room added at its top or foot when it
+     * cannot scroll that far, so nothing has moved until the finger does.
+     */
+    function take(c: Carried) {
+      const el = find(c.held);
+      if (!el || live) return;
+      hold(c);
+      const want = c.y - Math.min(Math.max(c.into, 8), el.offsetHeight - 8);
+      const off = () => want - el.getBoundingClientRect().top;
+      const pane = scroller();
+      if (pane) pane.scrollTop -= off();
+      const d = off();
+      if (d > 0.5) list.style.paddingTop = `${parseFloat(getComputedStyle(list).paddingTop) + d}px`;
+      else if (d < -0.5) {
+        list.style.paddingBottom = `${parseFloat(getComputedStyle(list).paddingBottom) - d}px`;
+        if (pane) pane.scrollTop -= d;
+      }
+      lift();
+      if (live) carried = true;
+    }
+    let carried = false;
+
+    /** Take the added room away, sliding; `land` is measured with it gone. */
+    function close(land: () => void) {
+      const { paddingTop, paddingBottom } = list.style;
+      if (!paddingTop && !paddingBottom) return land();
+      const pane = scroller();
+      const was = pane?.scrollTop ?? 0;
+      list.style.paddingTop = list.style.paddingBottom = '';
+      land();
+      if (calm()) return;
+      Object.assign(list.style, { paddingTop, paddingBottom });
+      if (pane) pane.scrollTop = was;
+      void list.offsetHeight;
+      list.style.transition = 'padding 0.18s cubic-bezier(0.32, 0.72, 0, 1)';
+      list.style.paddingTop = list.style.paddingBottom = '';
+      setTimeout(() => (list.style.transition = ''), 200);
     }
 
     /** No longer pressing: let go of the window and of what was touched. */
@@ -257,6 +378,7 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
         home: press.held.kind === 'step' ? steps.find((s) => s.uid === press!.held.id)?.group : undefined,
         rest: null,
         lit: null,
+        from: press.y,
         raf: 0,
       };
       edge.reset();
@@ -286,8 +408,9 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       if (!live) return;
       const over = live.lit ?? joined();
       host.onstate({ ...live.held, over });
-      if (over && !same(over, told)) live.pill.textContent = host.label(over);
-      live.ghost.classList.toggle('on', !!over);
+      const step = over?.kind === 'step' ? over.id : null;
+      if (step && !same(over, told)) live.pill.textContent = host.label(step);
+      live.ghost.classList.toggle('on', !!step);
       // Smaller over what it goes onto, whose light shows around it.
       live.ghost.classList.toggle('lit', !!live.lit);
       told = over;
@@ -319,7 +442,8 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       const y = live.y - live.grip + Math.min(live.tall, 48) / 2;
       const from = above?.getBoundingClientRect().bottom;
       const to = below?.getBoundingClientRect().top;
-      if (pane) edge.step(pane, y, { top: from, bottom: to });
+      if (live.from !== null && Math.abs(live.y - live.from) > STILL) live.from = null;
+      if (pane && live.from === null) edge.step(pane, y, { top: from, bottom: to });
       const over = follow();
       if (!live) return;
 
@@ -349,7 +473,8 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
     function release() {
       if (!live) return;
       follow(); // a quick flick ends before the next frame
-      const { held, lit, start } = live;
+      const { held, lit, start, from } = live;
+      const still = carried && from !== null && Math.abs(live.y - from) <= STILL;
       let steps = host.steps();
       let join: [string, string] | undefined;
       if (lit?.kind === 'step') {
@@ -357,7 +482,10 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
         join = [lit.id, held.id];
       } else if (lit) steps = append(steps, held.id, lit.id);
       const changed = join || steps.length !== start.length || steps.some((s, i) => s.uid !== start[i].uid || s.group !== start[i].group);
-      end(() => (changed ? host.drop(steps, join) : undefined));
+      end(() => {
+        if (changed) host.drop(steps, join);
+        else if (still) host.onstill?.(held);
+      });
     }
 
     /** Everything as it was when it was lifted. */
@@ -375,6 +503,7 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       drop();
       live = null;
       told = null;
+      carried = false;
       // Lights out; the row still a gap until the copy is down on it.
       host.onstate({ ...held, over: null });
       settle();
@@ -388,8 +517,9 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       };
       landing = land;
       const el = find(held);
+      let top = 0;
+      close(() => (top = el ? span(el).top + list.getBoundingClientRect().top : 0));
       if (!el || calm()) return land();
-      const top = span(el).top + list.getBoundingClientRect().top;
       const left = el.getBoundingClientRect().left;
       ghost.classList.remove('up', 'on', 'lit');
       ghost.classList.add('down');
@@ -405,12 +535,14 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
     // moves can be cancelled (see `finger`, which does it).
     const still = () => {};
 
+    lists.add(take);
     list.addEventListener('pointerdown', down);
     list.addEventListener('contextmenu', menu);
     list.addEventListener('touchmove', still, { passive: false });
     return () => {
       back();
       landing?.();
+      lists.delete(take);
       list.removeEventListener('pointerdown', down);
       list.removeEventListener('contextmenu', menu);
       list.removeEventListener('touchmove', still);

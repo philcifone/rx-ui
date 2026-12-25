@@ -6,12 +6,14 @@ before 1.0, a change that breaks an import bumps the middle number.
 ## Unreleased
 
 - **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for
-  the list) with its rules in `dragorder`. A finger holds a row for 0.3 s and it
+  the list) with its rules in `dragorder`. A finger holds a row for 0.2 s and it
   lifts; its `.grip` lifts at once, and a mouse drags from anywhere on the row.
   Between rows it reorders; resting on a step or a group's header lights it, and
   letting go groups them; past its group's edge it leaves. A setlist's group
   (`locked`) moves whole and takes nothing in. Escape puts it back. **Replaces** the
   apps' own dragging in `StepEditList.svelte`, and the hold there that left Edit mode.
+  `liftInto`, for a card's header in place of `hold`: held 0.3 s, it opens the edited
+  list with that card's row already lifted, under the same finger.
   The looks are in `depth.css`: `.drag-gap` and `.drag-over`, set by the app, and the
   copy under the finger.
 - `SmushLine.svelte`, from the apps' own copies: **delete yours.** It takes `host` (the
