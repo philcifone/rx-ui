@@ -7,7 +7,8 @@ before 1.0, a change that breaks an import bumps the middle number.
 
 - **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for
   the list) with its rules in `dragorder`. A finger holds a row for 0.2 s and it
-  lifts; its `.grip` lifts at once, and a mouse drags from anywhere on the row.
+  lifts, by its `.grip` too, so a scroll that starts there scrolls (take
+  `touch-action: none` off the app's grip); a mouse drags from anywhere on the row.
   Between rows it reorders; resting on a step or a group's header lights it, and
   letting go groups them; past its group's edge it leaves. A setlist's group
   (`locked`) moves whole and takes nothing in. Escape puts it back. **Replaces** the

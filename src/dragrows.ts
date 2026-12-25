@@ -3,8 +3,9 @@
 // hand: a hold, the row under the finger, the scroll at the edges.
 //
 // - A finger holds a row a moment and it lifts. Moving before that is a scroll,
-//   which the browser does as anywhere. The row's `.grip` lifts at once, and a
-//   mouse drags from anywhere on the row.
+//   which the browser does as anywhere. Its `.grip` is no
+//   different: it lies where a thumb scrolls. A mouse drags from anywhere on
+//   the row, and from the grip at once.
 // - A copy of the row follows the finger; the row itself stays in the list as
 //   the gap where it would land. Every place it passes is shown (`show`), so
 //   the picture can follow; only letting go is a change to undo (`drop`).
@@ -210,10 +211,11 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       drop();
       const touch = e.pointerType !== 'mouse';
       hold({ id: e.pointerId, held: { kind, id }, from, x: e.clientX, y: e.clientY, touch });
-      if (from.closest('.grip')) {
+      if (touch) press!.timer = window.setTimeout(lift, LIFT_MS);
+      else if (from.closest('.grip')) {
         e.preventDefault();
         lift();
-      } else if (touch) press!.timer = window.setTimeout(lift, LIFT_MS);
+      }
     }
 
     /** Follow this finger or mouse from here on. */
