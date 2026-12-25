@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -23,6 +23,7 @@
     "./InfoKey.svelte": "./src/InfoKey.svelte",
     "./RangeInput.svelte": "./src/RangeInput.svelte",
     "./SliderRow.svelte": "./src/SliderRow.svelte",
+    "./ListBar.svelte": "./src/ListBar.svelte",
     "./MaskList.svelte": "./src/MaskList.svelte",
     "./MaskPainter.svelte": "./src/MaskPainter.svelte",
     "./MaskScreen.svelte": "./src/MaskScreen.svelte",
@@ -42,6 +43,7 @@
     "./pane": "./src/pane.ts",
     "./scroll": "./src/scroll.ts",
     "./shapes": "./src/shapes.ts",
+    "./rowfit": "./src/rowfit.ts",
     "./slider": "./src/slider.ts",
     "./words": "./src/words.ts"
   },

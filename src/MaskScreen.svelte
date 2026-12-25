@@ -193,6 +193,7 @@
     defaultPos={o.home}
     middle={o.middle}
     value={o.text}
+    chars={o.middle ? 5 : 4}
     rest={o.at === o.home}
     title={o.title}
     oninput={o.set}
@@ -787,7 +788,7 @@
 
   .lbl {
     flex: none;
-    width: 6.4em;
+    width: var(--name-w, 6.4em);
     font-size: 0.85rem;
     line-height: 1.15;
     color: var(--fg-dim);

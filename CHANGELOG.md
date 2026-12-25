@@ -3,6 +3,21 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.6.1 (2026-12-25)
+
+- A key whose icon is its light (`.raised.glow`) is a dim green while off, not
+  gray, which read as a key that cannot be used. Gray is for `:disabled` alone.
+- `ListBar.svelte`: the list's title bar, with its fold and edit keys, from the
+  apps' own copies. A smush is a line under the name, and a tap shows what went
+  in and Unsmush, so it has no card of its own: **delete your
+  `SmushedCard.svelte`** (its `compact` in the edit list too).
+- `SliderRow` fits its card: the name column is the card's longest name, the
+  value column the longest value its sliders can reach, and the sliders take the
+  rest. The rows do it themselves (`rowfit`, from glitchRx): **delete your
+  `rowfit.ts`, `fitNames` and the CSS on `.slider-row`.** Give a row its value's
+  most characters, `chars` (`valueChars` for a parameter). A card is an
+  `article`, an `li` or a `.card`.
+
 ## 0.6.0 (2026-12-25)
 
 - **Every slider on one line:** `SliderRow.svelte`, a setting's name, slider and

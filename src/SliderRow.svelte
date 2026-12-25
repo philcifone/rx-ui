@@ -1,7 +1,8 @@
 <script lang="ts">
-  // One setting on one line: its name, its slider and its value. The name and
-  // the value have fixed widths, so the sliders of a card line up and do not
-  // move as a value changes; a longer name takes two lines.
+  // One setting on one line: its name, its slider and its value. Each card fits
+  // its names and values (rowfit.ts) and the sliders take the rest of its width:
+  // they line up within a card, and do not move as a value changes. A very long
+  // name takes two lines.
   //
   // - the value is text, or with `field` a number or size to type, which looks
   //   the same until it is touched
@@ -15,6 +16,7 @@
   import { hold } from './hold';
   import InfoKey from './InfoKey.svelte';
   import RangeInput from './RangeInput.svelte';
+  import { fitRow } from './rowfit';
 
   interface Props {
     name: string;
@@ -34,6 +36,9 @@
     /** The value as it reads; `rest` while it is the default, which is dim. */
     value?: string;
     rest?: boolean;
+    /** The most characters the value can have (`valueChars`, for a parameter):
+     *  without it, a value that gets longer moves the slider. */
+    chars?: number;
     /** The value can be typed. `onchange` gets the box: a value that is not
      *  taken is put back there. */
     field?: {
@@ -67,6 +72,7 @@
     title,
     value,
     rest = false,
+    chars = value?.length ?? 0,
     field,
     help,
     onpeek,
@@ -78,7 +84,7 @@
   let open = $state(false);
 </script>
 
-<div class={['slider-row', { wide: value === undefined }]}>
+<div class={['slider-row', { wide: value === undefined, span: children }]} {@attach fitRow(children ? 0 : chars)}>
   <span class="name">
     {#if onpeek}
       <label
@@ -125,9 +131,9 @@
 <style>
   .slider-row {
     display: grid;
-    grid-template-columns: 6.4em minmax(0, 1fr) 4.6em;
+    grid-template-columns: var(--name-w, 6.4em) minmax(0, 1fr) var(--value-w, 4.6em);
     align-items: center;
-    gap: 8px;
+    gap: 12px; /* the (i) can be tapped 9 px past its edge */
     min-width: 0;
     min-height: 36px;
     font-size: 0.85rem;
@@ -138,21 +144,27 @@
   }
 
   .slider-row.wide {
-    grid-template-columns: 6.4em minmax(0, 1fr);
+    grid-template-columns: var(--name-w, 6.4em) minmax(0, 1fr);
   }
 
-  /* The name dim, the value bright once set. */
+  /* Both its ends are a longer value than any other's: it has a width of its
+     own rather than the whole card's. */
+  .slider-row.span:not(.wide) {
+    grid-template-columns: var(--name-w, 6.4em) minmax(0, 1fr) 4.6em;
+  }
+
+  /* The name dim, the value bright once set. As wide as it reads, for its card
+     to measure. */
   .name {
     display: flex;
     align-items: center;
     gap: 5px;
-    min-width: 0;
+    justify-self: start;
+    width: max-content;
+    min-width: min-content;
+    max-width: 7em; /* one long word may be wider */
     line-height: 1.15;
     color: var(--fg-dim);
-  }
-
-  .name > :first-child {
-    min-width: 0;
   }
 
   .name > :first-child::first-letter {
