@@ -294,15 +294,20 @@ dialog {
   --under: var(--pane);
   background: var(--pane);
 }
+/* Each fade starts 2 px inside the bar it comes from, solid until the edge.
+   Laid edge to edge, an iPhone leaves a row of pixels between the two when
+   the pane's height is not a whole number of them: a bright line. */
 .one-pane .lip::after,
 .one-pane .well-frame::before {
-  height: var(--pane-fade);
-  background: linear-gradient(var(--pane), transparent);
+  margin-top: -2px;
+  height: calc(var(--pane-fade) + 2px);
+  background: linear-gradient(var(--pane) 2px, transparent);
   box-shadow: none;
 }
 .one-pane .lip-up::after {
-  height: var(--pane-fade);
-  background: linear-gradient(transparent, var(--pane));
+  margin-bottom: -2px;
+  height: calc(var(--pane-fade) + 2px);
+  background: linear-gradient(transparent, var(--pane) calc(100% - 2px));
   box-shadow: none;
 }
 
