@@ -1,11 +1,12 @@
 <script lang="ts">
   // A Collage step's controls, in its card. Two keys whose icons are their
-  // lights: Cut, then Move, which comes beside it once there is something to
-  // move. Leaving Cut (its key again, or Done) turns Move on; leaving Move
+  // lights: Cuts, then Move, which comes beside it once there is something to
+  // move. Leaving Cuts (its key again, or Done) turns Move on; leaving Move
   // turns both off, and the photo is a photo again.
   //
-  // Cut: a key for each mask tool, each press of which starts another piece;
-  // the pieces; and the mask tools for the one in hand. Move: a tile for each
+  // Cuts: under New Cut, a key for each mask tool, each press of which starts
+  // another piece; the pieces; and under the number of the one in hand, its
+  // mask's parts and their settings. Move: a tile for each
   // copy, in the order they lie (the last on top), dragged into another order,
   // and what can be done with the one in hand.
   //
@@ -38,7 +39,7 @@
   const mode = $derived(host.collage?.id === id ? host.collage.mode : null);
   const some = $derived(host.hasPieces(id));
   const KEYS: { mode: CollageMode; name: string; Icon: typeof Move }[] = [
-    { mode: 'cut', name: 'Cut', Icon: Scissors },
+    { mode: 'cut', name: 'Cuts', Icon: Scissors },
     { mode: 'move', name: 'Move', Icon: Move },
   ];
   const press = (m: CollageMode) => (mode === m ? host.stopCollage() : host.startCollage(id, m));
@@ -140,15 +141,17 @@
 <div class="modes" bind:this={root} role="group" aria-label="Collage">
   {#each KEYS as { mode: m, name, Icon } (m)}
     {#if m === 'cut' || some}
-      <button class={['raised glow', { lit: mode === m }]} aria-pressed={mode === m} aria-label={name} title={name} {disabled} onclick={() => press(m)}>
+      <button class={['raised glow', { lit: mode === m }]} aria-pressed={mode === m} {disabled} onclick={() => press(m)}>
         <Icon size={20} strokeWidth={1.75} />
+        {name}
       </button>
     {/if}
   {/each}
 </div>
 
 {#if mode === 'cut'}
-  <div class="tools" role="group" aria-label="Cut with">
+  <h4>New Cut</h4>
+  <div class="tools" role="group" aria-label="New Cut">
     {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
       <button class="button" onclick={() => host.cutPiece(shape)} title={SHAPE_LABEL[shape]} aria-label={SHAPE_LABEL[shape]} {@attach tip}>
         <Icon size={18} strokeWidth={1.75} />
@@ -161,16 +164,19 @@
     {/if}
   </div>
   {#if host.collagePieces.length}
-    <div class="tiles" role="group" aria-label="Pieces">
+    <div class="tiles" role="group" aria-label="Cuts">
       {#each host.collagePieces as p, i (i)}
-        <button class={['button tile', { on: i === host.activePiece }]} aria-pressed={i === host.activePiece} aria-label="Piece {i + 1}" onclick={() => host.pickPiece(i)}>
+        <button class={['button tile', { on: i === host.activePiece }]} aria-pressed={i === host.activePiece} aria-label="Cut {i + 1}" onclick={() => host.pickPiece(i)}>
           {@render thumb(p)}
           {i + 1}
         </button>
       {/each}
     </div>
   {/if}
-  {#if host.activePiece !== null}{#key host.activePiece}<MaskScreen {host} inline />{/key}{/if}
+  {#if host.activePiece !== null}
+    <h4>Cut {host.activePiece + 1}</h4>
+    {#key host.activePiece}<MaskScreen {host} inline />{/key}
+  {/if}
 {:else if mode === 'move'}
   <div class={['tiles', { sorting: air }]} bind:this={tiles} role="group" aria-label="Copies, the last on top" {@attach stay}>
     {#each pile as c, i (i)}
@@ -213,12 +219,18 @@
   }
   /* As the Steps card's keys. */
   .modes .raised {
-    display: grid;
-    place-items: center;
-    width: 56px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     height: 40px;
     min-height: 0;
-    padding: 0;
+    padding: 0 14px 0 12px;
+  }
+  h4 {
+    margin: 4px 0 -4px;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
   }
   .tools {
     gap: 6px;
