@@ -23,6 +23,8 @@ before 1.0, a change that breaks an import bumps the middle number.
   has no (i).
 - `scroll`'s `keepStill`: a card tapped open stays where it is while the others fold
   (glitchRx opens one step's card at a time).
+- `MaskToggle` is a hardware key, its mask lit while the mask is used, in place of the
+  green chip.
 - `ListBar`'s Edit key no longer says that holding a step leaves Edit mode.
 
 ## 0.6.1 (2026-12-25)

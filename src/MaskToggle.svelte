@@ -1,12 +1,10 @@
 <script lang="ts">
-  // The venetian mask as a switch (D-75): filled with the accent while the
-  // mask is used, struck through and dim while it is off. The same control
-  // in two places: a step's header (its whole mask) and each part of the
-  // mask (that part).
-  // The chip is small; the button around it is the touch target.
+  // The venetian mask as a switch (D-75), a hardware key whose icon is its
+  // light (.raised.glow): lit while the mask is used, dim while it is off. The
+  // same control in two places: a step's or a group's header (its whole mask)
+  // and each part of the mask (that part).
+  // The key is low, to sit in a row; the label around it is the touch target.
   import VenetianMask from '@lucide/svelte/icons/venetian-mask';
-  import { OFF_PATHS } from './offpaths';
-  import Slashed from './Slashed.svelte';
 
   let {
     off,
@@ -16,44 +14,29 @@
   }: { off: boolean; what: string; onclick: () => void; disabled?: boolean } = $props();
 </script>
 
-<button
-  class={['mask-toggle', { off }]}
-  {onclick}
-  {disabled}
-  aria-pressed={!off}
-  aria-label="Use {what}"
-  title={off ? `${what[0].toUpperCase()}${what.slice(1)} is off: tap to use it again` : `Switch ${what} off (it is kept)`}
->
-  <span class="chip">
-    {#if off}<Slashed paths={OFF_PATHS.venetianMask} size={14} />{:else}<VenetianMask size={14} strokeWidth={1.75} />{/if}
-  </span>
-</button>
+<label class="mask-toggle" title={off ? `${what[0].toUpperCase()}${what.slice(1)} is off: tap to use it again` : `Switch ${what} off (it is kept)`}>
+  <button class={['raised glow', { lit: !off }]} {onclick} {disabled} aria-pressed={!off} aria-label="Use {what}">
+    <VenetianMask size={17} strokeWidth={1.75} />
+  </button>
+</label>
 
 <style>
   .mask-toggle {
     flex: none;
-    min-height: 32px;
-    min-width: 32px;
-    padding: 0 2px;
-    background: none;
-    border: none;
-  }
-
-  .mask-toggle:hover:not(:disabled) {
-    background: none;
-  }
-
-  .chip {
     display: inline-flex;
     align-items: center;
-    padding: 2px 5px;
-    border-radius: 5px;
-    color: var(--accent-fg);
-    background: var(--accent);
+    min-height: 38px;
+    padding: 0 3px;
   }
 
-  .off .chip {
-    color: var(--fg-dim);
-    background: var(--fill);
+  /* As tall as the on/off key in the same header. */
+  button {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 26px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
   }
 </style>
