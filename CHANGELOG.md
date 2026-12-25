@@ -3,9 +3,9 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased (0.5.0)
+## 0.5.0 (2026-12-25)
 
-- Collage's controls: `CollageCard.svelte` (in the step's card: Cut, then
+- Collage's controls: `CollageCard.svelte` (in the step's card: Cuts, then
   Move, and what each needs) and `CollageStage.svelte` (on the photo). A step
   has many pieces, each with a mask of its own, and their copies lie in one
   pile. The app's store has the members of `collagehost` beside those of
