@@ -9,9 +9,13 @@
 // exists (a crop, or the whole photo): a feather spreads up to its edge and
 // no further. `area` is the part asked for, what is on screen.
 //
-// A brightness range is read from the picture, so it is not drawn here: the
-// app gets it from its server and passes it in.
+// What a part reads comes in through `Reads`: the photo's pixels, the
+// setlist's named masks and pieces, and refined parts, which only the
+// engine draws.
 
+import { into } from './collage';
+import type { CopyOf, Lists } from './lists';
+import type { Picture } from './maskcolor';
 import type { MaskMode, MaskOp, Stroke } from './mask';
 
 export interface Box {
@@ -27,6 +31,28 @@ export interface Layer extends Box {
 }
 
 export type Pt = [number, number];
+
+/** A part as the engine draws it, 0 to 255 a pixel. */
+export interface Light {
+  w: number;
+  h: number;
+  v: ArrayLike<number>;
+}
+
+/** What parts are drawn from, beside themselves. */
+export interface Reads {
+  /** The setlist's named masks and pieces. */
+  lists?: Lists;
+  /** The photo itself, or the picture as it reaches the step; null until it
+   *  is there: a part that reads it is empty meanwhile. */
+  picture?: (original: boolean) => Picture | null;
+  /** A refined part, edges and all; null until it is there: it is drawn
+   *  without refining meanwhile. */
+  edges?: (op: MaskOp) => Light | null;
+  /** Where the two lie, in shares of the photo (all of it by default). */
+  pictureOn?: Box;
+  edgesOn?: Box;
+}
 
 const layerOf = (b: Box): Layer => ({ x: b.x, y: b.y, w: b.w, h: b.h, v: new Float32Array(b.w * b.h) });
 
@@ -75,42 +101,56 @@ export function softEdge(r: number, d: number, edge: number): number {
 /** A stroke's radius in pixels. */
 export const strokeRadius = (s: Stroke, photo: Box) => Math.max(0.5, s.size * Math.max(photo.w, photo.h) * 0.5);
 
+/** The lightest touch still draws a line this much of the brush wide. */
+const THINNEST = 0.12;
+
 /**
  * Paint a stroke's segments, from point `from` on, into `out`: each pixel
  * keeps the largest value any segment gives it, so joints are not painted
- * twice and a stroke can be added to as it grows. Returns the pixels it may
- * have touched.
+ * twice and a stroke can be added to as it grows. Size and flow go evenly from
+ * one point to the next, by the pen's pressure. Returns the pixels it may have
+ * touched.
  */
 export function drawStroke(out: Layer, s: Stroke, photo: Box, from = 0): Box | null {
-  const r = strokeRadius(s, photo);
-  const edge = edgeWidth(r, s.hardness);
-  // Inside this the brush is full: no root to take.
-  const solid = Math.max(0, r - edge) ** 2;
-  const r2 = r * r;
+  const full = strokeRadius(s, photo);
   const n = s.points.length / 2;
-  const at = (i: number): Pt => [photo.x + s.points[i * 2] * photo.w, photo.y + s.points[i * 2 + 1] * photo.h];
+  const press = s.press ?? 'flow';
+  const force = (i: number) => s.pressure?.[i] ?? 1;
+  const at = (i: number) => ({
+    x: photo.x + s.points[i * 2] * photo.w,
+    y: photo.y + s.points[i * 2 + 1] * photo.h,
+    r: press === 'flow' ? full : Math.max(0.5, full * (THINNEST + (1 - THINNEST) * force(i))),
+    flow: (s.flow ?? 1) * (press === 'size' ? 1 : force(i)),
+  });
   let touched: Box | null = null;
   const last = Math.max(1, n - 1);
   for (let i = Math.max(0, from); i < last; i++) {
-    const [ax, ay] = at(i);
-    const [bx, by] = n > 1 ? at(i + 1) : [ax, ay];
-    const reach = meet(whole({ x: Math.min(ax, bx) - r, y: Math.min(ay, by) - r, w: Math.abs(ax - bx) + 2 * r, h: Math.abs(ay - by) + 2 * r }), out);
+    const a = at(i);
+    const b = n > 1 ? at(i + 1) : a;
+    const most = Math.max(a.r, b.r);
+    const reach = meet(
+      whole({ x: Math.min(a.x, b.x) - most, y: Math.min(a.y, b.y) - most, w: Math.abs(a.x - b.x) + 2 * most, h: Math.abs(a.y - b.y) + 2 * most }),
+      out,
+    );
     if (!reach.w || !reach.h) continue;
     touched = around(touched, reach);
-    const dx = bx - ax;
-    const dy = by - ay;
+    const [dx, dy, dr, df] = [b.x - a.x, b.y - a.y, b.r - a.r, b.flow - a.flow];
     const len2 = dx * dx + dy * dy;
     for (let y = reach.y; y < reach.y + reach.h; y++) {
       const py = y + 0.5;
       let k = (y - out.y) * out.w + reach.x - out.x;
       for (let x = reach.x; x < reach.x + reach.w; x++, k++) {
         const px = x + 0.5;
-        const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
-        const ex = px - (ax + t * dx);
-        const ey = py - (ay + t * dy);
+        const t = len2 > 0 ? Math.min(1, Math.max(0, ((px - a.x) * dx + (py - a.y) * dy) / len2)) : 0;
+        const ex = px - (a.x + t * dx);
+        const ey = py - (a.y + t * dy);
         const d2 = ex * ex + ey * ey;
-        if (d2 >= r2) continue;
-        const v = d2 <= solid ? 1 : softEdge(r, Math.sqrt(d2), edge);
+        const r = a.r + t * dr;
+        if (d2 >= r * r) continue;
+        const edge = edgeWidth(r, s.hardness);
+        const solid = Math.max(0, r - edge);
+        // Inside `solid` the brush is full: no root to take.
+        const v = (d2 <= solid * solid ? 1 : softEdge(r, Math.sqrt(d2), edge)) * (a.flow + t * df);
         if (v > out.v[k]) out.v[k] = v;
       }
     }
@@ -191,6 +231,23 @@ export function rectOutline(op: { center: Pt; size: Pt; angle?: number }, photo:
   const [cos, sin] = op.angle ? [Math.cos(a), Math.sin(a)] : [1, 0];
   const corner = (u: number, v: number): Pt => [cx + u * hu * cos - v * hv * sin, cy + u * hu * sin + v * hv * cos];
   return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+}
+
+/** An ellipse's outline in pixels: a polygon with enough sides that none
+ *  strays more than a twentieth of a pixel from the curve. */
+export function ellipseOutline(op: { center: Pt; size: Pt; angle?: number }, photo: Box): Pt[] {
+  const long = Math.max(photo.w, photo.h);
+  const [cx, cy] = [photo.x + op.center[0] * photo.w, photo.y + op.center[1] * photo.h];
+  const [ru, rv] = [op.size[0] * long * 0.5, op.size[1] * long * 0.5];
+  // A side spanning the angle t of a circle of radius r bows r t^2 / 8.
+  const n = Math.min(8192, Math.max(16, Math.ceil(2 * Math.PI * Math.sqrt(Math.max(ru, rv) / (8 * 0.05)))));
+  const a = ((op.angle ?? 0) * Math.PI) / 180;
+  const [cos, sin] = op.angle ? [Math.cos(a), Math.sin(a)] : [1, 0];
+  return Array.from({ length: n }, (_, i): Pt => {
+    const t = (2 * Math.PI * i) / n;
+    const [u, v] = [ru * Math.cos(t), rv * Math.sin(t)];
+    return [cx + u * cos - v * sin, cy + u * sin + v * cos];
+  });
 }
 
 interface Edge {
@@ -285,6 +342,99 @@ function accumulate(acc: Float64Array, e: Edge, top: number, w: number): void {
 }
 
 // ---------------------------------------------------------------------------
+// Growing and shrinking (the engine's `mask/edge.rs`)
+
+/**
+ * Move every edge out by `d` pixels, or in below 0, keeping its softness:
+ * each pixel takes the largest value within `d` of it (a dilation by a disc);
+ * shrinking does the same to what is not covered. Past the edge of `l` there
+ * is nothing, so a shape that runs off the photo stays at its edge.
+ */
+export function growEdges(l: Layer, d: number): void {
+  const r = Math.abs(d);
+  if (!r) return;
+  // What is covered, and a pixel around it: nothing past that matters.
+  const box = covered(l);
+  if (!box) return;
+  const out = d > 0;
+  const reach = Math.ceil(r);
+  const at = meet(grow(box, out ? reach : 1), l);
+  const c = cut(l, at);
+  if (!out) flip(c.v);
+  // A distance between two whole pixels is a mix of the discs either side, so
+  // the slider moves smoothly. Once it is many pixels the nearest one will do.
+  const low = r < 8 ? Math.floor(r) : Math.round(r);
+  const part = r < 8 ? r - low : 0;
+  const a = dilate(c, low);
+  if (part > 0) {
+    const b = dilate(c, low + 1);
+    for (let i = 0; i < a.length; i++) a[i] += (b[i] - a[i]) * part;
+  }
+  if (!out) flip(a);
+  for (let y = 0; y < c.h; y++) l.v.set(a.subarray(y * c.w, (y + 1) * c.w), (c.y - l.y + y) * l.w + c.x - l.x);
+}
+
+const flip = (v: Float32Array) => {
+  for (let i = 0; i < v.length; i++) v[i] = 1 - v[i];
+};
+
+/** The smallest box around every pixel of `l` that is not 0. */
+function covered(l: Layer): Box | null {
+  let [x0, y0, x1, y1] = [l.w, l.h, -1, -1];
+  for (let y = 0, k = 0; y < l.h; y++, k += l.w) {
+    let a = 0;
+    while (a < l.w && l.v[k + a] === 0) a++;
+    if (a === l.w) continue;
+    let b = l.w - 1;
+    while (l.v[k + b] === 0) b--;
+    if (y0 > y) y0 = y;
+    y1 = y;
+    if (a < x0) x0 = a;
+    if (b > x1) x1 = b;
+  }
+  return y1 < 0 ? null : { x: l.x + x0, y: l.y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/**
+ * The largest value within a disc of radius `r` around each pixel. The disc is
+ * a stack of rows, each a run of pixels; the largest of any run comes from two
+ * overlapping runs of a power of two in length, and those double from one
+ * length to the next, so each source row is one pass for each row it reaches.
+ */
+function dilate({ w, h, v }: Layer, r: number): Float32Array {
+  if (r === 0) return v.slice();
+  const out = new Float32Array(w * h);
+  // Rows of the disc, the shortest run first: its ends, then in to its middle.
+  const discs = Array.from({ length: r + 1 }, (_, i) => r - i).map((dy) => ({ dy, len: 2 * Math.floor(Math.sqrt(r * r - dy * dy) + 0.5) + 1 }));
+  // A source row with `r` empty pixels on both sides, so no run needs cutting.
+  const runs = new Float32Array(w + 2 * r);
+  for (let sy = 0; sy < h; sy++) {
+    const row = v.subarray(sy * w, (sy + 1) * w);
+    if (row.every((x) => x === 0)) continue;
+    runs.fill(0);
+    runs.set(row, r);
+    let span = 1;
+    for (const { dy, len } of discs) {
+      while (span * 2 <= len) {
+        // In place, left to right: what is read ahead is still the shorter run's.
+        for (let x = 0, n = runs.length - span; x < n; x++) if (runs[x + span] > runs[x]) runs[x] = runs[x + span];
+        span *= 2;
+      }
+      const a = r - (len >> 1);
+      const b = a + len - span;
+      for (const y of dy ? [sy - dy, sy + dy] : [sy]) {
+        if (y < 0 || y >= h) continue;
+        for (let x = 0, o = y * w; x < w; x++, o++) {
+          const m = runs[a + x] > runs[b + x] ? runs[a + x] : runs[b + x];
+          if (m > out[o]) out[o] = m;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Feather
 
 /** Three box blurs of radius `k` each way, close to a Gaussian. The edges
@@ -354,10 +504,65 @@ function enlarge(l: Layer, s: number, area: Box): Layer {
 }
 
 // ---------------------------------------------------------------------------
+// Copies of a piece (the engine's `collage.rs`)
+
+/** Add a copy of an outline to `out`: `draw` draws the outline over a box. */
+function drawCopy(out: Layer, copy: CopyOf, center: Pt, photo: Box, canvas: Box, draw: (b: Box) => Layer): void {
+  const size = { w: photo.w, h: photo.h };
+  const back = (x: number, y: number): Pt => {
+    const [u, v] = into(copy, center, [x - photo.x, y - photo.y], size);
+    return [photo.x + u * photo.w, photo.y + v * photo.h];
+  };
+  // The way back is straight: a corner, and a step each way.
+  const o = back(0, 0);
+  const [ix, iy] = [back(1, 0), back(0, 1)];
+  const m = [ix[0] - o[0], iy[0] - o[0], ix[1] - o[1], iy[1] - o[1]];
+  let [tx, ty] = o;
+  if ((copy.scale ?? 1) === 1 && (copy.angle ?? 0) % 90 === 0) {
+    // Pixels onto pixels, as the engine puts them.
+    for (let i = 0; i < 4; i++) m[i] = Math.round(m[i]);
+    const snap = (t: number, a: number, b: number) => Math.round(t - (0.5 - (a + b) / 2)) + 0.5 - (a + b) / 2;
+    [tx, ty] = [snap(tx, m[0], m[1]), snap(ty, m[2], m[3])];
+  }
+  const at = (x: number, y: number): Pt => [m[0] * x + m[1] * y + tx, m[2] * x + m[3] * y + ty];
+  const corners = [at(out.x, out.y), at(out.x + out.w, out.y), at(out.x, out.y + out.h), at(out.x + out.w, out.y + out.h)];
+  const [xs, ys] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
+  const [x0, y0] = [Math.min(...xs) - 3, Math.min(...ys) - 3];
+  const from = meet(whole({ x: x0, y: y0, w: Math.max(...xs) + 3 - x0, h: Math.max(...ys) + 3 - y0 }), whole(canvas));
+  if (!from.w || !from.h) return;
+  const c = draw(from);
+  // Smaller than the original, each pixel is the mean of several of its.
+  const n = Math.max(1, Math.ceil(1 / (copy.scale ?? 1) - 1e-9));
+  const pixel = (x: number, y: number) => (x < 0 || y < 0 || x >= c.w || y >= c.h ? 0 : c.v[y * c.w + x]);
+  for (let y = 0, k = 0; y < out.h; y++) {
+    for (let x = 0; x < out.w; x++, k++) {
+      let sum = 0;
+      for (let i = 0; i < n * n; i++) {
+        const [px, py] = at(out.x + x + ((i % n) + 0.5) / n, out.y + y + (Math.floor(i / n) + 0.5) / n);
+        const [fx, fy] = [px - 0.5 - c.x, py - 0.5 - c.y];
+        if (!(fx > -1 && fy > -1 && fx < c.w && fy < c.h)) continue;
+        const [qx, qy] = [Math.floor(fx), Math.floor(fy)];
+        const [u, v] = [fx - qx, fy - qy];
+        sum += (pixel(qx, qy) * (1 - u) + pixel(qx + 1, qy) * u) * (1 - v) + (pixel(qx, qy + 1) * (1 - u) + pixel(qx + 1, qy + 1) * u) * v;
+      }
+      if (sum) out.v[k] = combine(out.v[k], sum / (n * n), 'add');
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Parts
 
-/** One part's shape before its feather. */
-export function drawShape(op: MaskOp, photo: Box, area: Box): Layer {
+/** Where what a part reads lies, in the pixels being drawn. */
+const lies = (on: Box | undefined, photo: Box): Box =>
+  on ? { x: photo.x + on.x * photo.w, y: photo.y + on.y * photo.h, w: on.w * photo.w, h: on.h * photo.h } : photo;
+
+/** Masks inside masks go no deeper: a circle would never end. */
+const DEEPEST = 12;
+
+/** One part's shape before its edge is worked on. Inside a named mask
+ *  (`depth` above 0) the photo itself is read, whatever the part says. */
+export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads: Reads = {}, depth = 0): Layer {
   const out = layerOf(area);
   const at = (p: Pt): Pt => [photo.x + p[0] * photo.w, photo.y + p[1] * photo.h];
   const each = (f: (x: number, y: number) => number) => {
@@ -384,46 +589,77 @@ export function drawShape(op: MaskOp, photo: Box, area: Box): Layer {
     case 'rect':
       fillOutline(out, rectOutline(op, photo));
       break;
+    case 'ellipse':
+      fillOutline(out, ellipseOutline(op, photo));
+      break;
     case 'path':
       fillOutline(out, pathOutline(op.points, photo));
       break;
-    case 'brightness':
-      break; // the app's (see above)
-    case 'ellipse':
-    case 'color':
+    case 'brightness': {
+      const p = reads.picture?.(depth > 0 || !!op.original);
+      if (!p) break;
+      const l = readOver({ w: p.w, h: p.h, v: p.brightness() }, 1, lies(reads.pictureOn, photo), area);
+      inRange(l.v, op);
+      return l;
+    }
+    case 'color': {
+      const p = op.color?.length ? reads.picture?.(depth > 0 || !!op.original) : null;
+      return p ? readOver({ w: p.w, h: p.h, v: p.matching(op.color!) }, 1, lies(reads.pictureOn, photo), area) : out;
+    }
     case 'mask':
-    case 'piece':
-      break; // not drawn here yet, only by the engine
+      return drawNamed(op.mask, photo, canvas, area, reads, depth);
+    case 'piece': {
+      const p = reads.lists?.pieces?.[op.piece - 1];
+      if (!p) break;
+      const outline = (b: Box) => drawNamed(p.mask, photo, canvas, b, reads, depth);
+      if (op.which === 'original' || op.which === 'both') out.v.set(outline(area).v);
+      if (op.which !== 'original') for (const c of p.copy ?? []) drawCopy(out, c, p.center, photo, canvas, outline);
+      break;
+    }
   }
   return out;
 }
 
-/** A feather this wide in pixels is drawn smaller: it holds no detail. */
-const FINE = 12;
+/** One of the setlist's named masks, by its number. */
+function drawNamed(n: number, photo: Box, canvas: Box, area: Box, reads: Reads, depth: number): Layer {
+  const m = reads.lists?.masks?.[n - 1];
+  return m && depth < DEEPEST ? drawMask(m, photo, canvas, area, reads, depth + 1) : layerOf(area);
+}
 
-/** How a part's feather is drawn: its blur, the size it is drawn at (a
- *  share of the screen's), and how far around it must be drawn. */
-export function featherOf(op: { feather?: number }, photo: Box): { k: number; s: number; margin: number } {
-  const wide = (op.feather ?? 0) * Math.max(photo.w, photo.h);
-  const s = wide > FINE ? FINE / wide : 1;
-  const k = Math.round(wide * s);
-  return { k, s, margin: 3 * k };
+/** Edge work this wide in pixels is drawn smaller: a feather that wide holds
+ *  no detail, and an edge moved that far would take too long. */
+const FINE = 12;
+const FINE_GROW = 24;
+
+/** How a part's edge is worked on: the size it is drawn at (a share of the
+ *  screen's); there, how far its edge moves and its blur; and how far around
+ *  it must be drawn for both. */
+export function workOf(op: { feather?: number; grow?: number }, photo: Box): { s: number; d: number; k: number; margin: number } {
+  const long = Math.max(photo.w, photo.h);
+  const wide = (op.feather ?? 0) * long;
+  const far = (op.grow ?? 0) * long;
+  // The time to grow goes with the cube of the size: a cube root keeps it even.
+  const s = Math.min(wide > FINE ? FINE / wide : 1, Math.abs(far) > FINE_GROW ? Math.cbrt(FINE_GROW / Math.abs(far)) : 1);
+  const [d, k] = [far * s, Math.round(wide * s)];
+  return { s, d, k, margin: Math.ceil(Math.abs(d)) + 3 * k };
 }
 
 const scaled = (b: Box, s: number): Box => ({ x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s });
 
 /** The pixels, at the size a part is drawn, that `area` needs of it. */
-export function needed(op: { feather?: number }, photo: Box, canvas: Box, area: Box): Box {
-  const { s, margin } = featherOf(op, photo);
+export function needed(op: { feather?: number; grow?: number }, photo: Box, canvas: Box, area: Box): Box {
+  const { s, margin } = workOf(op, photo);
   // One more pixel, for reading between them.
   return meet(whole(scaled(canvas, s)), grow(whole(scaled(area, s)), margin + (s < 1 ? 1 : 0)));
 }
 
-/** A shape (drawn over `needed`) with its feather, over `area`. */
-export function feathered(shape: Layer, op: { feather?: number }, photo: Box, canvas: Box, area: Box): Layer {
-  const { k, s } = featherOf(op, photo);
+/** A shape (drawn over `needed`) with its edge moved and feathered, over
+ *  `area`. */
+export function worked(shape: Layer, op: { feather?: number; grow?: number }, photo: Box, canvas: Box, area: Box): Layer {
+  const { s, d, k } = workOf(op, photo);
   const l = cut(shape, needed(op, photo, canvas, area));
   if (!l.w || !l.h) return layerOf(area);
+  growEdges(l, d);
   blur(l, k);
   if (s < 1) return enlarge(l, s, area);
   // Outside the canvas there is no mask.
@@ -435,10 +671,18 @@ export function feathered(shape: Layer, op: { feather?: number }, photo: Box, ca
   return out;
 }
 
-/** One part, feather and all, over `area`. */
-export function drawPart(op: MaskOp, photo: Box, canvas: Box, area: Box): Layer {
-  const { s } = featherOf(op, photo);
-  return feathered(drawShape(op, scaled(photo, s), needed(op, photo, canvas, area)), op, photo, canvas, area);
+/** A refined part as the engine drew it, over `area`; null until it is there. */
+export function settled(op: MaskOp, photo: Box, area: Box, reads: Reads): Layer | null {
+  const l = op.refine ? reads.edges?.(op) : null;
+  return l ? readOver(l, 255, lies(reads.edgesOn, photo), area) : null;
+}
+
+/** One part, edge work and all, over `area`. */
+export function drawPart(op: MaskOp, photo: Box, canvas: Box, area: Box, reads: Reads = {}, depth = 0): Layer {
+  const done = settled(op, photo, area, reads);
+  if (done) return done;
+  const { s } = workOf(op, photo);
+  return worked(drawShape(op, scaled(photo, s), scaled(canvas, s), needed(op, photo, canvas, area), reads, depth), op, photo, canvas, area);
 }
 
 /** A part joined to the mask so far, within `area`. */
@@ -454,55 +698,43 @@ export function joinPart(m: Layer, part: Layer, mode: MaskMode, opacity: number,
   }
 }
 
-/** A whole mask over `area`; `read` gives the parts the app must draw. */
-export function drawMask(
-  mask: { invert?: boolean; op?: MaskOp[] },
-  photo: Box,
-  canvas: Box,
-  area: Box,
-  read?: (op: MaskOp, index: number) => Layer | null,
-): Layer {
+/** A whole mask over `area`. */
+export function drawMask(mask: { invert?: boolean; op?: MaskOp[] }, photo: Box, canvas: Box, area: Box, reads: Reads = {}, depth = 0): Layer {
   const m = layerOf(area);
-  mask.op?.forEach((op, i) => {
-    if (op.off) return;
-    const part = op.shape === 'brightness' ? read?.(op, i) : drawPart(op, photo, canvas, area);
-    if (part) joinPart(m, part, op.mode, op.opacity ?? 1);
-  });
-  if (mask.invert) for (let i = 0; i < m.v.length; i++) m.v[i] = 1 - m.v[i];
+  for (const op of mask.op ?? []) {
+    if (!op.off) joinPart(m, drawPart(op, photo, canvas, area, reads, depth), op.mode, op.opacity ?? 1);
+  }
+  if (mask.invert) flip(m.v);
   return m;
 }
 
-/** The picture's brightness as it reaches the step, 0 to 255 a pixel. */
-export interface Light {
-  w: number;
-  h: number;
-  v: ArrayLike<number>;
-}
-
-/** `light`, which lies over `on`, read over `area`, 0 to 1. */
-export function drawLight(light: Light, on: Box, area: Box): Layer {
+/** `l`, whose values go up to `most` and which lies over `on`, read smoothly
+ *  over `area`, 0 to 1. */
+export function readOver(l: Light, most: number, on: Box, area: Box): Layer {
   const out = layerOf(area);
+  const v = l.v;
   const clamp = (v: number, n: number) => Math.min(n - 1, Math.max(0, v));
+  // Each column's two pixels, and how far between them.
+  const [c0, c1, tx] = [new Int32Array(area.w), new Int32Array(area.w), new Float32Array(area.w)];
+  for (let x = 0; x < area.w; x++) {
+    const fx = ((area.x + x + 0.5 - on.x) / on.w) * l.w - 0.5;
+    const i = Math.floor(fx);
+    [c0[x], c1[x], tx[x]] = [clamp(i, l.w), clamp(i + 1, l.w), fx - i];
+  }
   for (let y = 0, k = 0; y < area.h; y++) {
-    const fy = ((area.y + y + 0.5 - on.y) / on.h) * light.h - 0.5;
-    const y0 = Math.floor(fy);
-    const [r0, r1, ty] = [clamp(y0, light.h) * light.w, clamp(y0 + 1, light.h) * light.w, fy - y0];
+    const fy = ((area.y + y + 0.5 - on.y) / on.h) * l.h - 0.5;
+    const i = Math.floor(fy);
+    const [r0, r1, ty] = [clamp(i, l.h) * l.w, clamp(i + 1, l.h) * l.w, fy - i];
     for (let x = 0; x < area.w; x++, k++) {
-      const fx = ((area.x + x + 0.5 - on.x) / on.w) * light.w - 0.5;
-      const x0 = Math.floor(fx);
-      const [c0, c1, tx] = [clamp(x0, light.w), clamp(x0 + 1, light.w), fx - x0];
-      const v = light.v;
-      out.v[k] = ((v[r0 + c0] * (1 - tx) + v[r0 + c1] * tx) * (1 - ty) + (v[r1 + c0] * (1 - tx) + v[r1 + c1] * tx) * ty) / 255;
+      const [a, b, t] = [c0[x], c1[x], tx[x]];
+      out.v[k] = ((v[r0 + a] * (1 - t) + v[r0 + b] * t) * (1 - ty) + (v[r1 + a] * (1 - t) + v[r1 + b] * t) * ty) / most;
     }
   }
   return out;
 }
 
-/** A brightness range over `area`, read from `light`, which lies over `on`. */
-export function drawBrightness(op: { low: number; high: number; soft: number }, light: Light, on: Box, area: Box): Layer {
-  const out = drawLight(light, on, area);
-  const { low, high, soft } = op;
-  const v = out.v;
+/** Turn brightness into how far it lies in a range. */
+function inRange(v: Float32Array, { low, high, soft }: { low: number; high: number; soft: number }): void {
   for (let k = 0; k < v.length; k++) {
     const l = v[k];
     v[k] =
@@ -512,5 +744,4 @@ export function drawBrightness(op: { low: number; high: number; soft: number }, 
           ? 1
           : 0;
   }
-  return out;
 }

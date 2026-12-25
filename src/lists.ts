@@ -170,9 +170,10 @@ export function withPile(l: Lists, s: Naming, pile: Placed[]): { lists: Lists; p
  * Take out the pieces nothing names: no step or group in `users` (those
  * switched off and a smush's kept ones included), nor a named mask. An
  * outline stays in the list of masks, where any step may use it, unless
- * nothing was ever drawn in it. Gives back what `users` become.
+ * nothing was ever drawn in it. Gives back what `users` become, and the new
+ * number of a mask (`number`), 0 for one that went.
  */
-export function dropUnused<T extends Naming>(l: Lists, users: T[]): { lists: Lists; users: T[] } {
+export function dropUnused<T extends Naming>(l: Lists, users: T[]): { lists: Lists; users: T[]; number: (mask: number) => number } {
   const masks = l.masks ?? [];
   const pieces = l.pieces ?? [];
   const ops = [...users.map((u) => u.mask), ...masks].flatMap((m) => m?.op ?? []);
@@ -184,7 +185,7 @@ export function dropUnused<T extends Naming>(l: Lists, users: T[]): { lists: Lis
   const outlines = new Set(pieces.flatMap((p, i) => (keepPiece[i] ? [p.mask] : [])));
   const inMasks = new Set(ops.flatMap((o) => (o.shape === 'mask' ? [o.mask] : [])));
   const keepMask = masks.map((m, i) => !!m.op?.length || outlines.has(i + 1) || inMasks.has(i + 1));
-  if (keepPiece.every(Boolean) && keepMask.every(Boolean)) return { lists: l, users };
+  if (keepPiece.every(Boolean) && keepMask.every(Boolean)) return { lists: l, users, number: (n) => n };
 
   // A number less one for each taken out before it.
   const after =
@@ -198,5 +199,99 @@ export function dropUnused<T extends Naming>(l: Lists, users: T[]): { lists: Lis
       pieces: pieces.filter((_, i) => keepPiece[i]).map((p) => ({ ...p, mask: mask(p.mask) })),
     },
     users: users.map((u) => namingWith(u, mask, piece)),
+    number: (n) => (keepMask[n - 1] ? mask(n) : 0),
   };
+}
+
+// -- Masks and pieces used by others -------------------------------------------
+
+/**
+ * `ops`, and every part of the named masks and pieces they use, however deep.
+ * Those read the photo itself, never the picture at a step, and say so here.
+ */
+export function partsIn(ops: MaskOp[], l: Lists = {}): MaskOp[] {
+  const out: MaskOp[] = [];
+  const seen = new Set<number>();
+  const add = (list: MaskOp[], inside: boolean) => {
+    for (const op of list) {
+      out.push(inside && (op.shape === 'brightness' || op.shape === 'color') ? { ...op, original: true } : op);
+      const n = maskOf(op, l);
+      if (!n || seen.has(n)) continue;
+      seen.add(n);
+      add(l.masks?.[n - 1]?.op ?? [], true);
+    }
+  };
+  add(ops, false);
+  return out;
+}
+
+/** The named mask a part draws: its own, or its piece's outline. */
+const maskOf = (op: MaskOp, l: Lists): number | undefined =>
+  op.shape === 'mask' ? op.mask : op.shape === 'piece' ? l.pieces?.[op.piece - 1]?.mask : undefined;
+
+/** Whether `ops` use mask `n`, themselves or through another. */
+export const usesMask = (ops: MaskOp[], n: number, l: Lists): boolean => partsIn(ops, l).some((op) => maskOf(op, l) === n);
+
+/** What shows mask `n`: how many of the steps and groups in `users` do,
+ *  themselves, through another mask or by a piece cut out with it, and whether
+ *  anything at all does (another mask may, that no step uses). */
+export function useOf(n: number, users: Naming[], l: Lists): { steps: number; any: boolean } {
+  const steps = users.filter((u) => {
+    const cut = (u.pieces ?? []).map((piece): MaskOp => ({ shape: 'piece', mode: 'add', piece }));
+    return usesMask([...(u.mask?.op ?? []), ...cut], n, l);
+  }).length;
+  const any = steps > 0 || !!l.pieces?.some((p) => p.mask === n) || !!l.masks?.some((m) => usesMask(m.op ?? [], n, l));
+  return { steps, any };
+}
+
+/** The masks that can be a part of a mask: all but `within`, the one being
+ *  made (0 for a step's own), and those that use it, for that would never end. */
+export function usable(l: Lists, within = 0): { masks: number[]; pieces: number[] } {
+  const free = (n: number) => n !== within && !(within && usesMask(l.masks?.[n - 1]?.op ?? [], within, l));
+  return {
+    masks: (l.masks ?? []).flatMap((m, i) => (free(i + 1) && m.op?.length ? [i + 1] : [])),
+    pieces: (l.pieces ?? []).flatMap((p, i) => (free(p.mask) && l.masks?.[p.mask - 1]?.op?.length ? [i + 1] : [])),
+  };
+}
+
+// -- Quick masks and the list ----------------------------------------------------
+
+const copyOf = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+/** In the list, what is read from the photo is read from the original. */
+const forList = (ops: MaskOp[]): MaskOp[] =>
+  copyOf(ops).map((op) => (op.shape === 'brightness' || op.shape === 'color' ? { ...op, original: true } : op));
+
+/** The listed mask that a mask is and nothing else, by number; 0 for none. */
+export function listedAs(mask: Mask | undefined): number {
+  const [op, ...more] = mask?.op ?? [];
+  return op?.shape === 'mask' && !more.length && !mask?.invert && plainPart(op) ? op.mask : 0;
+}
+
+/** A part that is what it uses, untouched. */
+const plainPart = (op: MaskOp) => op.mode === 'add' && !op.off && (op.opacity ?? 1) === 1 && !op.feather && !op.grow && !op.refine;
+
+/** A quick mask put in the list, and what the step has instead: a part that
+ *  uses it. */
+export function saveMask(l: Lists, mask: Mask, name = 'Mask'): { lists: Lists; mask: Mask; number: number } {
+  const masks = [...(l.masks ?? []), { name: freeName(name, l.masks), ...(mask.invert ? { invert: true } : {}), op: forList(mask.op ?? []) }];
+  return { lists: { ...l, masks }, mask: { ...(mask.off ? { off: true } : {}), op: [{ shape: 'mask', mode: 'add', mask: masks.length }] }, number: masks.length };
+}
+
+/**
+ * Cut the link of part `i`, which uses a listed mask: from then on changing one
+ * does not change the other. The parts of the listed mask take its place where
+ * that is the same mask; otherwise (it is grown, say, or limits what is above
+ * it) it gets a copy of its own in the list, whose number is given.
+ */
+export function quickMask(l: Lists, mask: Mask, i: number): { lists: Lists; mask: Mask; number?: number } {
+  const ops = mask.op ?? [];
+  const op = ops[i];
+  const from = op?.shape === 'mask' ? l.masks?.[op.mask - 1] : undefined;
+  if (!from) return { lists: l, mask };
+  const parts = copyOf(from.op ?? []);
+  if (parts.length && i === 0 && plainPart(op) && !mask.invert && (!from.invert || ops.length === 1)) {
+    return { lists: l, mask: { ...mask, ...(from.invert ? { invert: true } : {}), op: [...parts, ...ops.slice(1)] } };
+  }
+  const masks = [...(l.masks ?? []), { ...copyOf(from), name: freeName(from.name, l.masks) }];
+  return { lists: { ...l, masks }, mask: { ...mask, op: ops.map((o, k) => (k === i ? { ...o, mask: masks.length } as MaskOp : o)) }, number: masks.length };
 }

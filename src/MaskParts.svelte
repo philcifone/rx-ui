@@ -5,12 +5,15 @@
   // part, and a hold (or a shift-click) selects several.
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { hold } from './hold';
-  import { KIND_SIGN, SHAPE_LABEL, kindOf, opDetail, opFeather, opOpacity, percent, type Mask, type MaskOp } from './mask';
-  import { SHAPE_ICON } from './maskicons';
+  import type { Lists } from './lists';
+  import { KIND_SIGN, kindOf, opDetail, opFeather, opGrow, opOpacity, partName, percent, signedPercent, type Mask, type MaskOp } from './mask';
+  import { partIcon } from './maskicons';
   import MaskToggle from './MaskToggle.svelte';
 
   interface Props {
     mask: Mask;
+    /** The setlist's lists, for the names of parts that use them. */
+    lists?: Lists;
     /** The part open on the screen, and all that are selected. */
     active?: number | null;
     selected?: number[];
@@ -21,19 +24,20 @@
     ontoggle: (index: number) => void;
     onremove: (index: number) => void;
   }
-  let { mask, active = null, selected = [], disabled = false, onpick, onselect, ontoggle, onremove }: Props = $props();
+  let { mask, lists = {}, active = null, selected = [], disabled = false, onpick, onselect, ontoggle, onremove }: Props = $props();
 
   /** What it holds, and how it counts where that is not the default. */
   function detail(op: MaskOp): string {
-    const [o, f] = [opOpacity(op), opFeather(op)];
-    return [opDetail(op), o < 1 ? `${Math.round(o * 100)}%` : '', f > 0 ? `feather ${percent(f)}` : ''].filter(Boolean).join(', ');
+    const [o, g, f] = [opOpacity(op), opGrow(op), opFeather(op)];
+    return [opDetail(op), o < 1 ? `${Math.round(o * 100)}%` : '', g ? `grow ${signedPercent(g)}` : '', f > 0 ? `feather ${percent(f)}` : ''].filter(Boolean).join(', ');
   }
 
   const rows = $derived(
     (mask.op ?? []).map((op) => ({
       op,
       kind: kindOf(mask, op),
-      Icon: SHAPE_ICON[op.shape],
+      Icon: partIcon(op),
+      name: partName(op, lists),
       text: detail(op),
       // With the whole mask off, every part shows off.
       off: !!op.off || !!mask.off,
@@ -47,7 +51,7 @@
 </script>
 
 <ul aria-label="Mask parts">
-  {#each rows as { op, kind, Icon, text, off }, i (i)}
+  {#each rows as { name, kind, Icon, text, off }, i (i)}
     <li class={{ selected: selected.includes(i), off }}>
       <button
         class="pick"
@@ -59,12 +63,12 @@
         <span class="sign" title={{ in: 'Paints in', out: 'Paints out', intersect: 'Only where they overlap' }[kind]}>{KIND_SIGN[kind]}</span>
         <span class="glyph"><Icon size={17} strokeWidth={1.75} /></span>
         <span class="text">
-          <span>{SHAPE_LABEL[op.shape]}</span>
+          <span>{name}</span>
           {#if text}<span class="detail dim">{text}</span>{/if}
         </span>
       </button>
       <MaskToggle {off} what="this part" onclick={() => ontoggle(i)} {disabled} />
-      <button class="icon danger" onclick={() => onremove(i)} title="Remove this part" aria-label="Remove {SHAPE_LABEL[op.shape]}" {disabled}>
+      <button class="icon danger" onclick={() => onremove(i)} title="Remove this part" aria-label="Remove {name}" {disabled}>
         <Trash2 size={17} strokeWidth={1.75} />
       </button>
     </li>

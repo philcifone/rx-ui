@@ -6,5 +6,7 @@ export interface Noun {
   many: string;
 }
 
+export const STEPS: Noun = { one: 'step', many: 'steps' };
+
 /** "1 step", "3 steps". */
 export const count = (n: number, noun: Noun): string => `${n} ${n === 1 ? noun.one : noun.many}`;

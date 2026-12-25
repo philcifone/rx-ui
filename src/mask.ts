@@ -13,6 +13,8 @@
 // the stack, where they act as limits on everything else. Recipes written
 // by hand can still order them any way they like.
 
+import type { Lists } from './lists';
+import { count, type Noun } from './words';
 import { niceAngle } from './shapes';
 import { SLIDER_STEPS, type SliderScale } from './slider';
 
@@ -28,7 +30,17 @@ export interface Stroke {
   hardness: number;
   /** Flat x, y list, as fractions of the picture. */
   points: number[];
+  /** How much paint it lays down, 0..1 (default 1). It adds up stroke by
+   *  stroke, never within one. */
+  flow?: number;
+  /** The pen's pressure at each point, 0..1; left out, full all along. */
+  pressure?: number[];
+  /** What the pressure changes (default `flow`). */
+  press?: Press;
 }
+
+/** What a pen's pressure changes: how much paint, how wide, or both. */
+export type Press = 'flow' | 'size' | 'both';
 
 /**
  * One mask component (see crates/glitchrx-core/src/mask.rs). Positions are
@@ -44,8 +56,10 @@ export type MaskOp = MaskCommon &
     /** A rectangle: centre (fractions), size (shares of the longer side), clockwise turn in degrees. */
     | { shape: 'rect'; center: [number, number]; size: [number, number]; angle?: number }
     /** A closed pen outline: [x, y] corners and [x, y, hx, hy] smooth points (see lib/shapes.ts). */
-    | { shape: 'path'; points: number[][] }
-    | { shape: 'brightness'; low: number; high: number; soft: number }
+    | { shape: 'path'; points: number[][]; /** Drawn as a loop by hand: only its name differs. */ loop?: boolean }
+    /** Read from the photo itself with `original`, else from the picture as it
+     *  reaches the step. */
+    | { shape: 'brightness'; low: number; high: number; soft: number; original?: boolean }
     /** An ellipse, placed as a rectangle is. */
     | { shape: 'ellipse'; center: [number, number]; size: [number, number]; angle?: number }
     /** The pixels near a few colors picked from the photo; `original` picks
@@ -72,6 +86,9 @@ export interface MaskCommon {
   opacity?: number;
   /** Blur of its edges, as a share of the longer side (default 0). */
   feather?: number;
+  /** How far its edges move out, or in below 0, as a share of the longer side
+   *  (default 0). */
+  grow?: number;
   /** How far around its edges to look for the photo's own, and settle on
    *  them, as a share of the longer side (default 0: not at all). */
   refine?: number;
@@ -81,9 +98,15 @@ export interface MaskCommon {
 
 export type MaskShape = MaskOp['shape'];
 
-/** The kinds the add menu starts. The others show in a list, and are kept,
- *  but have no controls yet. */
-export type NewShape = 'brush' | 'linear' | 'radial' | 'rect' | 'path' | 'brightness';
+/** The kinds the add menu starts. A `loop` is a path once it is drawn; a
+ *  `radial` is only found in older setlists, an ellipse having replaced it. */
+export type NewShape = 'brush' | 'loop' | 'path' | 'linear' | 'ellipse' | 'rect' | 'color' | 'brightness';
+
+/** A part that uses one of the setlist's named masks, or a piece. */
+export type Reference = Extract<MaskOp, { shape: 'mask' | 'piece' }>;
+
+/** What a part can be started from: a kind, or something already there. */
+export type Start = NewShape | Reference;
 
 /** Where a step's result shows. The server omits empty and default fields. */
 export interface Mask {
@@ -103,6 +126,15 @@ export interface ToolState {
   size: number;
   /** 1 = crisp edge, 0 = soft all the way in. */
   hardness: number;
+  /** How much paint each stroke lays down, FLOW_MIN to 1. */
+  flow: number;
+  /** A pen's pressure counts (a switch in the app's Settings), and for what. */
+  pen: boolean;
+  press: Press;
+  /** The list of masks is unfolded. */
+  list: boolean;
+  /** The pins of a color range show on the photo. */
+  pins: boolean;
   /** Show the mask over the picture while editing. */
   show: boolean;
   /** What it is shown as, and the color it has over the picture. */
@@ -130,6 +162,11 @@ export const DEFAULT_TOOL: ToolState = {
   tool: 'paint',
   size: 0.06,
   hardness: 0.5,
+  flow: 1,
+  pen: false,
+  press: 'flow',
+  list: true,
+  pins: true,
   show: true,
   look: 'color',
   tint: 'red',
@@ -143,23 +180,27 @@ export function cleanTool(saved: unknown): ToolState {
   if (t.tool !== 'paint' && t.tool !== 'erase') t.tool = 'paint';
   if (!['color', 'bw', 'cutout'].includes(t.look)) t.look = 'color';
   if (!(t.tint in TINTS)) t.tint = 'red';
+  if (!(t.flow >= FLOW_MIN && t.flow <= 1)) t.flow = 1;
+  if (!['flow', 'size', 'both'].includes(t.press)) t.press = 'flow';
   return t;
 }
 
 export const BRUSH_MIN = 0.005;
 export const BRUSH_MAX = 0.3;
+export const FLOW_MIN = 0.02;
 
 export const emptyMask = (): Mask => ({ invert: false, op: [] });
 
 /** A component's opacity and feather, with their defaults filled in. */
 export const opOpacity = (op: MaskOp) => op.opacity ?? 1;
 export const opFeather = (op: MaskOp) => op.feather ?? 0;
+export const opGrow = (op: MaskOp) => op.grow ?? 0;
 export const opRefine = (op: MaskOp) => op.refine ?? 0;
 
 /** What a part is before anything is done to its edge: two parts with the same
- *  one differ only in how they are softened, refined and joined. */
+ *  one differ only in how that is moved, refined and softened, and joined. */
 export function shapeKey(op: MaskOp): string {
-  const { mode: _m, opacity: _o, off: _off, feather: _f, refine: _r, ...shape } = op;
+  const { mode: _m, opacity: _o, off: _off, feather: _f, grow: _g, refine: _r, ...shape } = op;
   return JSON.stringify(shape);
 }
 
@@ -176,6 +217,24 @@ export const SHAPE_LABEL: Record<MaskShape, string> = {
   piece: 'Piece',
 };
 
+/** What a part is called: a named mask by its name, the rest by their kind. */
+export function partName(op: MaskOp, lists: Lists = {}): string {
+  if (op.shape === 'path' && op.loop) return 'Loop';
+  if (op.shape !== 'mask' && op.shape !== 'piece') return SHAPE_LABEL[op.shape];
+  const n = op.shape === 'mask' ? op.mask : lists.pieces?.[op.piece - 1]?.mask;
+  const name = (n && lists.masks?.[n - 1]?.name) || SHAPE_LABEL[op.shape];
+  if (op.shape === 'mask' || op.which === 'original') return name;
+  return op.which === 'both' ? `${name} and copies` : `${name}, copies`;
+}
+
+/** Whether a part has anything in it yet: a stroke, an outline that closes, a
+ *  color. */
+export function drawn(op: MaskOp): boolean {
+  if (op.shape === 'brush') return op.stroke.length > 0;
+  if (op.shape === 'path') return op.points.length > 2;
+  return op.shape !== 'color' || !!op.color?.length;
+}
+
 /** A short description for the component list. */
 export function opDetail(op: MaskOp): string {
   switch (op.shape) {
@@ -189,6 +248,7 @@ export function opDetail(op: MaskOp): string {
       return `${Math.round(op.low * 100)}-${Math.round(op.high * 100)}`;
     case 'path': {
       const n = op.points.length;
+      if (op.loop && n === 0) return 'not drawn yet';
       return n === 0 ? 'no points yet' : `${n} ${n === 1 ? 'point' : 'points'}`;
     }
     case 'color': {
@@ -205,34 +265,34 @@ export function opDetail(op: MaskOp): string {
 
 /**
  * A new component with sensible starting geometry, for a picture of
- * `aspect` = width / height. A radial starts as a circle in the middle
- * (radius a fifth of the longer side), a linear fades from a
- * quarter of the way down to three quarters.
+ * `aspect` = width / height, beside `others`. A linear fades from a quarter
+ * of the way down to three quarters. What is read from the photo reads the
+ * photo itself, so it is the same on every step.
  */
-export function newComponent(shape: NewShape, aspect: number, others: number): MaskOp {
-  switch (shape) {
+export function newComponent(start: Start, aspect: number, others: number): MaskOp {
+  if (typeof start !== 'string') return start;
+  const long = Math.max(1, aspect);
+  /** A size in shares of the longer side: this much of the picture each way. */
+  const share = (w: number, h: number): [number, number] => [roundCoord((w * aspect) / long), roundCoord(h / long)];
+  switch (start) {
     case 'brush':
-      return { shape, mode: 'add', stroke: [] };
-    case 'linear':
-      return { shape, mode: 'add', from: [0.5, 0.25], to: [0.5, 0.75] };
-    case 'radial': {
-      // Radius 0.2 of the longer side, as a fraction of the width.
-      const r = 0.2 * Math.max(1, 1 / aspect);
-      return { shape, mode: 'add', from: [0.5, 0.5], to: [roundCoord(0.5 + r), 0.5], hardness: 1 };
-    }
-    case 'rect':
-      // Half the picture each way, centred.
-      return {
-        shape,
-        mode: 'add',
-        center: [0.5, 0.5],
-        size: [roundCoord(0.5 * Math.min(1, aspect)), roundCoord(0.5 * Math.min(1, 1 / aspect))],
-      };
+      return { shape: 'brush', mode: 'add', stroke: [] };
+    case 'loop':
+      return { shape: 'path', mode: 'add', points: [], loop: true };
     case 'path':
-      return { shape, mode: 'add', points: [] };
+      return { shape: 'path', mode: 'add', points: [] };
+    case 'linear':
+      return { shape: 'linear', mode: 'add', from: [0.5, 0.25], to: [0.5, 0.75] };
+    case 'ellipse':
+      // A circle, two fifths of the longer side across.
+      return { shape: 'ellipse', mode: 'add', center: [0.5, 0.5], size: [0.4, 0.4] };
+    case 'rect':
+      return { shape: 'rect', mode: 'add', center: [0.5, 0.5], size: share(0.5, 0.5) };
+    case 'color':
+      return { shape: 'color', mode: others > 0 ? 'intersect' : 'add', original: true };
     case 'brightness':
-      // With other components, a brightness range is most useful as a limit.
-      return { shape, mode: others > 0 ? 'intersect' : 'add', low: 0.5, high: 1, soft: 0.1 };
+      // With other components, a range is most useful as a limit.
+      return { shape: 'brightness', mode: others > 0 ? 'intersect' : 'add', low: 0.5, high: 1, soft: 0.1, original: true };
   }
 }
 
@@ -522,6 +582,24 @@ export const featherScale: SliderScale = {
   fromSlider: (t) => roundTo(FEATHER_MAX * (t / SLIDER_STEPS) ** 2, 4),
 };
 
+/** The bands a color range is set on, as CSS gradient stops: every hue, and
+ *  dark to light, both even to the eye (as the engine compares them). */
+export const HUE_STOPS = Array.from({ length: 13 }, (_, i) => `oklch(0.68 0.15 ${i * 30}) ${((i / 12) * 100).toFixed(1)}%`).join(', ');
+export const GRAY_STOPS = Array.from({ length: 11 }, (_, i) => `oklch(${i / 10} 0 0) ${i * 10}%`).join(', ');
+
+/** Grow slider: 5% of the long side in or out, nothing in the middle, where
+ *  it catches; finer near there (quadratic). */
+export const GROW_MAX = 0.05;
+const MIDDLE = SLIDER_STEPS / 2;
+const CATCH = 12;
+export const growScale: SliderScale = {
+  toSlider: (v) => MIDDLE + Math.sign(v) * Math.sqrt(clamp(Math.abs(v), 0, GROW_MAX) / GROW_MAX) * MIDDLE,
+  fromSlider: (t) => {
+    const u = (t - MIDDLE) / MIDDLE;
+    return Math.abs(t - MIDDLE) <= CATCH ? 0 : roundTo(Math.sign(u) * GROW_MAX * u * u, 4);
+  },
+};
+
 /** Refine slider, 0 to 6% of the long side (the engine's most), as feather. */
 export const REFINE_MAX = 0.06;
 export const refineScale: SliderScale = {
@@ -534,6 +612,9 @@ export function percent(v: number): string {
   const p = v * 100;
   return `${p < 10 ? p.toFixed(1) : Math.round(p)}%`;
 }
+
+/** The same with its sign: "+0.4%", "\u22120.4%", "0%". */
+export const signedPercent = (v: number) => (v === 0 ? '0%' : `${v > 0 ? '+' : '\u2212'}${percent(Math.abs(v))}`);
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -599,9 +680,10 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
     case 'radial':
       return { ...op, from: pt(op.from), to: pt(op.to) };
     case 'rect':
+    case 'ellipse':
       return { ...op, center: pt(op.center), size: [roundCoord(op.size[0] / f.sl), roundCoord(op.size[1] / f.sl)] };
     default:
-      // Brushes and paths start empty; brightness has no place.
+      // The rest start empty, or have no place.
       return op;
   }
 }
@@ -609,3 +691,9 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
 /** What each way of joining the parts above it is written as in the list. */
 export const KIND_SIGN: Record<MaskKind, string> = { in: '+', out: '\u2212', intersect: '\u2229' };
 export const KIND_LABEL: Record<MaskKind, string> = { in: 'In', out: 'Out', intersect: 'Intersect' };
+
+/** What uses a listed mask, in words (`useOf` in lists.ts counts). */
+export function usedBy(use: { steps: number; any: boolean }, words: Noun): string {
+  if (use.steps) return count(use.steps, words);
+  return use.any ? 'in a mask' : 'not used';
+}

@@ -22,6 +22,9 @@ import {
   plainOps,
   withKind,
   withMode,
+  partName,
+  growScale,
+  signedPercent,
 } from './mask';
 import { drawMask } from './maskdraw';
 import type { MaskMode, MaskOp } from './mask';
@@ -125,15 +128,19 @@ describe('pasteOps', () => {
 });
 
 describe('newComponent', () => {
-  it('starts a radial as a centred circle a fifth of the long side across in radius', () => {
-    const wide = newComponent('radial', 1.5, 0) as Extract<MaskOp, { shape: 'radial' }>;
-    expect(wide.from).toEqual([0.5, 0.5]);
-    expect(wide.to).toEqual([0.7, 0.5]);
-    expect(wide.hardness).toBe(1);
-    // On a tall picture the long side is the height: radius 0.2 of it is
-    // 0.3 of the width at 2:3.
-    const tall = newComponent('radial', 2 / 3, 0) as Extract<MaskOp, { shape: 'radial' }>;
-    expect(tall.to[0]).toBeCloseTo(0.8, 4);
+  it('starts an ellipse as a centered circle, two fifths of the long side across', () => {
+    expect(newComponent('ellipse', 1.5, 0)).toEqual({ shape: 'ellipse', mode: 'add', center: [0.5, 0.5], size: [0.4, 0.4] });
+  });
+
+  it('starts a rectangle as half the picture each way, upright or not', () => {
+    expect(newComponent('rect', 1.5, 0)).toMatchObject({ size: [0.5, 0.33333] });
+    expect(newComponent('rect', 0.5, 0)).toMatchObject({ size: [0.25, 0.5] });
+  });
+
+  it('starts a loop as a path, and takes a part of the lists as it is', () => {
+    expect(newComponent('loop', 1, 0)).toEqual({ shape: 'path', mode: 'add', points: [], loop: true });
+    const use = { shape: 'piece', mode: 'add', piece: 2 } as const;
+    expect(newComponent(use, 1, 0)).toBe(use);
   });
 
   it('makes a brightness range a limit once there is something to limit', () => {
@@ -310,5 +317,25 @@ describe('paint in and paint out, per part', () => {
   it('a limit left alone paints', () => {
     expect(fromPlain([box(0.3, 'intersect')])).toEqual({ invert: false, op: [box(0.3, 'add')] });
     expect(fromPlain([box(0.3, 'intersect')], true)).toEqual({ invert: true, op: [box(0.3, 'add')] });
+  });
+});
+
+describe('names', () => {
+  const lists = { masks: [{ name: 'Coat' }], pieces: [{ mask: 1, center: [0.5, 0.5] as [number, number] }] };
+  it('calls a part of the lists by its mask, and a loop a loop', () => {
+    expect(partName({ shape: 'mask', mode: 'add', mask: 1 }, lists)).toBe('Coat');
+    expect(partName({ shape: 'piece', mode: 'add', piece: 1 }, lists)).toBe('Coat, copies');
+    expect(partName({ shape: 'piece', mode: 'add', piece: 1, which: 'original' }, lists)).toBe('Coat');
+    expect(partName({ shape: 'piece', mode: 'add', piece: 1, which: 'both' }, lists)).toBe('Coat and copies');
+    expect(partName({ shape: 'mask', mode: 'add', mask: 4 }, lists)).toBe('Mask');
+    expect(partName({ shape: 'path', mode: 'add', points: [], loop: true })).toBe('Loop');
+  });
+});
+
+describe('growScale', () => {
+  it('is nothing in the middle, where it catches, and the most at the ends', () => {
+    expect([0, 495, 500, 508, 1000].map(growScale.fromSlider)).toEqual([-0.05, 0, 0, 0, 0.05]);
+    for (const v of [-0.05, -0.0123, 0, 0.004, 0.05]) expect(growScale.fromSlider(growScale.toSlider(v))).toBeCloseTo(v, 4);
+    expect([0.004, -0.02, 0].map(signedPercent)).toEqual(['+0.4%', '\u22122.0%', '0%']);
   });
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addPiece, copyPieces, dropUnused, freeName, joinLists, listsOf, pileOf, withPile, type Lists, type Naming } from './lists';
+import type { Mask, MaskOp } from './mask';
+import { drawMask } from './maskdraw';
+import { addPiece, copyPieces, dropUnused, freeName, joinLists, listsOf, partsIn, pileOf, quickMask, saveMask, listedAs, usable, useOf, withPile, type Lists, type Naming } from './lists';
 
 const coat: Lists = {
   masks: [{ name: 'Sky' }, { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] }],
@@ -99,5 +101,80 @@ describe("a step's pile of copies", () => {
     const { users, lists: after } = dropUnused(lists, [left]);
     expect(users).toEqual([{ pieces: [1, 2] }]);
     expect(xs(pileOf(after, users[0]))).toEqual([0.1, 0.4]);
+  });
+});
+
+describe('what uses what', () => {
+  const l: Lists = {
+    masks: [
+      { name: 'Sky', op: [{ shape: 'brightness', mode: 'add', low: 0.5, high: 1, soft: 0 }] },
+      { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] },
+      { name: 'Empty' },
+    ],
+    pieces: [{ mask: 2, center: [0.3, 0.4] }],
+  };
+
+  it('finds every part inside, which read the photo itself', () => {
+    expect(partsIn([{ shape: 'piece', mode: 'add', piece: 1 }], l).map((o) => o.shape)).toEqual(['piece', 'mask', 'brightness']);
+    expect(partsIn([{ shape: 'mask', mode: 'add', mask: 1 }], l)[1]).toMatchObject({ original: true });
+  });
+
+  it('counts the steps that show a mask, through a piece or another mask too', () => {
+    expect(useOf(1, [pieceStep, {}, { mask: { op: [{ shape: 'mask', mode: 'add', mask: 1 }] } }], l)).toEqual({ steps: 2, any: true });
+    expect(useOf(2, [{ pieces: [1] }], l).steps).toBe(1);
+    expect(useOf(1, [], l)).toEqual({ steps: 0, any: true });
+    expect(useOf(3, [{ pieces: [1] }], l)).toEqual({ steps: 0, any: false });
+  });
+  const pieceStep: Naming = { mask: pieceMask(1) };
+
+  it('offers no mask to itself, nor to one it uses, nor an empty one', () => {
+    expect(usable(l)).toEqual({ masks: [1, 2], pieces: [1] });
+    expect(usable(l, 1)).toEqual({ masks: [], pieces: [] });
+    expect(usable(l, 2)).toEqual({ masks: [1], pieces: [] });
+  });
+});
+
+describe('a quick mask and the list', () => {
+  const at = { x: 0, y: 0, w: 24, h: 16 };
+  const rect: MaskOp = { shape: 'rect', mode: 'add', center: [0.4, 0.5], size: [0.5, 0.3] };
+  const hole: MaskOp = { shape: 'rect', mode: 'subtract', center: [0.5, 0.5], size: [0.2, 0.2] };
+  const limit: MaskOp = { shape: 'linear', mode: 'intersect', from: [0.2, 0], to: [0.9, 0] };
+  const drawn = (lists: Lists, mask: Naming['mask']) => [...drawMask(mask!, at, at, at, { lists }).v].map((v) => Math.round(v * 1e6) / 1e6);
+  const masks: Record<string, Mask> = { plain: { op: [rect, hole] }, 'painted out': { invert: true, op: [{ ...rect, mode: 'subtract' as const }] } };
+
+  for (const [name, mask] of Object.entries(masks)) {
+    it(`covers the same once saved, and once it is quick again: ${name}`, () => {
+      const saved = saveMask({}, mask);
+      expect(listedAs(saved.mask)).toBe(1);
+      expect(drawn(saved.lists, saved.mask)).toEqual(drawn({}, mask));
+      const quick = quickMask(saved.lists, saved.mask, 0);
+      expect(quick.mask).toEqual(mask);
+      expect(quick.number).toBeUndefined();
+    });
+
+    it(`covers the same cut loose from among other parts: ${name}`, () => {
+      const { lists } = saveMask({}, mask);
+      const use: MaskOp = { shape: 'mask', mode: 'add', mask: 1 };
+      for (const op of [[use, limit], [rect, { ...use, mode: 'subtract' as const }], [{ ...use, grow: 0.05 }]]) {
+        const was = drawn(lists, { op });
+        const quick = JSON.parse(JSON.stringify(quickMask(lists, { op }, op.findIndex((o) => o.shape === 'mask')))) as ReturnType<typeof quickMask>;
+        expect(drawn(quick.lists, quick.mask)).toEqual(was);
+        // And no longer follows the one in the list.
+        quick.lists.masks![0].op = [];
+        expect(drawn(quick.lists, quick.mask)).toEqual(was);
+      }
+    });
+  }
+
+  it('reads the original photo from the list', () => {
+    const { lists } = saveMask({}, { op: [{ shape: 'brightness', mode: 'add', low: 0, high: 1, soft: 0 }] }, 'Sky');
+    expect(lists.masks).toEqual([{ name: 'Sky', op: [{ shape: 'brightness', mode: 'add', low: 0, high: 1, soft: 0, original: true }] }]);
+  });
+
+  it('says where a mask went when others are taken out', () => {
+    const l: Lists = { masks: [{ name: 'Empty' }, { name: 'Coat', op: [rect] }] };
+    const { lists, number } = dropUnused(l, []);
+    expect(lists.masks!.map((m) => m.name)).toEqual(['Coat']);
+    expect([number(1), number(2)]).toEqual([0, 1]);
   });
 });

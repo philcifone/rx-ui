@@ -180,10 +180,10 @@
   {#if starting || host.activePiece === null}
     <h4>New Cut</h4>
     <MaskAdd
+      {host}
       label="New Cut"
-      onadd={(shape) => start(() => host.cutPiece(shape))}
+      onadd={(from) => start(() => host.cutPiece(from))}
       onpaste={() => start(() => host.pastePiece())}
-      copied={host.maskClipboard.length}
     />
   {:else}
     <h4>Cut {host.activePiece + 1}</h4>

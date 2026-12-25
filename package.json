@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -19,6 +19,7 @@
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
     "./Handle.svelte": "./src/Handle.svelte",
     "./DualRange.svelte": "./src/DualRange.svelte",
+    "./MaskList.svelte": "./src/MaskList.svelte",
     "./MaskPainter.svelte": "./src/MaskPainter.svelte",
     "./MaskScreen.svelte": "./src/MaskScreen.svelte",
     "./MaskSection.svelte": "./src/MaskSection.svelte",
@@ -30,6 +31,7 @@
     "./hold": "./src/hold.ts",
     "./lists": "./src/lists.ts",
     "./mask": "./src/mask.ts",
+    "./maskcolor": "./src/maskcolor.ts",
     "./maskdraw": "./src/maskdraw.ts",
     "./maskhost": "./src/maskhost.ts",
     "./maskview": "./src/maskview.ts",
