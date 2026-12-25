@@ -652,3 +652,95 @@ select:focus {
   fill: rgb(var(--shade));
   fill-opacity: calc(var(--sunk) * var(--sunk-dark));
 }
+
+/* -- Dragging the edited list's rows (dragrows.ts) ------------------------ */
+
+/* The copy under the finger, on the page itself, over everything. */
+.drag-ghost {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  list-style: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.drag-ghost > :first-child {
+  list-style: none;
+  border-radius: 12px;
+  transition:
+    transform 0.2s cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 0.2s ease;
+}
+
+.drag-ghost.up > :first-child {
+  transform: scale(1.03);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.28);
+}
+
+.drag-ghost.lit > :first-child {
+  transform: scale(0.9);
+}
+
+/* Going down into its gap. */
+.drag-ghost.down {
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* What letting go does, in the green of what is lit. */
+.drag-pill {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  max-width: 70%;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateY(-50%) scale(0.9);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.drag-ghost.on .drag-pill {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+
+.drag-ghost.lit .drag-pill {
+  right: 8%;
+}
+
+/* Where it would land. */
+.drag-gap {
+  border-radius: 12px;
+  box-shadow: var(--well);
+}
+
+.drag-gap > * {
+  visibility: hidden;
+}
+
+/* A step or a group it would join. */
+.drag-over {
+  position: relative;
+}
+
+.drag-over::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  z-index: 1;
+  border: 2.5px solid var(--accent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}

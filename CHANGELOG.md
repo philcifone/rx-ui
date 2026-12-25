@@ -3,6 +3,24 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased
+
+- **Drag to group,** in the edited list: `dragrows` (`dragRows`, an attachment for
+  the list) with its rules in `dragorder`. A finger holds a row for 0.3 s and it
+  lifts; its `.grip` lifts at once, and a mouse drags from anywhere on the row.
+  Between rows it reorders; resting on a step or a group's header lights it, and
+  letting go groups them; past its group's edge it leaves. A setlist's group
+  (`locked`) moves whole and takes nothing in. Escape puts it back. **Replaces** the
+  apps' own dragging in `StepEditList.svelte`, and the hold there that left Edit mode.
+  The looks are in `depth.css`: `.drag-gap` and `.drag-over`, set by the app, and the
+  copy under the finger.
+- `SmushLine.svelte`, from the apps' own copies: **delete yours.** It takes `host` (the
+  app), `words`, `list` and `blocks`. New: while it is dragged every card and group
+  folds to its header, and they open again as they were.
+- `SliderRow`'s `title` shows on the name too, in place of `help`, for a setting that
+  has no (i).
+- `ListBar`'s Edit key no longer says that holding a step leaves Edit mode.
+
 ## 0.6.1 (2026-12-25)
 
 - A key whose icon is its light (`.raised.glow`) is a dim green while off, not

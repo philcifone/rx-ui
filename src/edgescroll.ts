@@ -1,0 +1,37 @@
+// The list scrolling under something dragged to its edge: once it has been held
+// there a moment, slowly at first, then faster the longer and the deeper it is.
+// For what is dragged down a list (dragrows, SmushLine), asked every frame.
+
+const DWELL_MS = 300;
+const RAMP_MS = 700;
+const MAX_SPEED = 12;
+
+export class EdgeScroll {
+  private since = 0;
+
+  /** It is no longer at an edge: the wait starts over. */
+  reset() {
+    this.since = 0;
+  }
+
+  /**
+   * Scroll `pane` if `y`, on screen, is at the edge of what shows of it: from
+   * `top` to `bottom` where bars of its own cover it, and never under a phone's
+   * browser bar. `down` false stops it going further down.
+   */
+  step(pane: HTMLElement, y: number, { top, bottom, down = true }: { top?: number; bottom?: number; down?: boolean } = {}) {
+    const r = pane.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const from = Math.max(top ?? r.top, vv?.offsetTop ?? 0);
+    const to = Math.min(bottom ?? r.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+    const band = Math.min(72, (to - from) * 0.15);
+    const depth = y > to - band ? y - (to - band) : y < from + band ? y - (from + band) : 0;
+    if (!depth || (depth > 0 && !down)) return this.reset();
+    const now = performance.now();
+    if (!this.since) this.since = now;
+    const t = now - this.since - DWELL_MS;
+    if (t <= 0) return;
+    const speed = MAX_SPEED * Math.min(1, t / RAMP_MS) * Math.min(1, Math.abs(depth) / band);
+    pane.scrollTop += Math.sign(depth) * Math.max(1, Math.round(speed));
+  }
+}

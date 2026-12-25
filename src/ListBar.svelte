@@ -101,7 +101,7 @@
         onclick={onedit}
         disabled={!any}
         aria-pressed={editing}
-        title={editing ? `Done: back to the cards (or hold a ${words.one})` : `Edit the list: select, reorder, duplicate, remove (or hold a ${words.one})`}
+        title={editing ? 'Done: back to the cards' : `Edit the list: select, reorder, duplicate, remove (or hold a ${words.one})`}
         aria-label="Edit the list of {words.many}"
         {@attach tip}
       >

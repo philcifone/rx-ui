@@ -32,6 +32,7 @@
     onreset?: () => void;
     onkeydown?: (e: KeyboardEvent) => void;
     disabled?: boolean;
+    /** On hover, over the name and the slider: `help`'s place without an (i). */
     title?: string;
     /** The value as it reads; `rest` while it is the default, which is dim. */
     value?: string;
@@ -90,7 +91,7 @@
       <label
         class={['held', { peeking }]}
         for={field?.id}
-        title={[help, 'Hold to see the default'].filter(Boolean).join('\n')}
+        title={[title ?? help, 'Hold to see the default'].filter(Boolean).join('\n')}
         {@attach hold(() => onpeek?.(), { onend: () => onpeekend?.() })}>{name}</label
       >
     {:else}
