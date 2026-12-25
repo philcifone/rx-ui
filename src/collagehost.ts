@@ -5,7 +5,7 @@
 
 import type { Cutout } from './collage';
 import type { Placed } from './lists';
-import type { NewShape } from './mask';
+import type { Start } from './mask';
 
 /** Cutting pieces out of the photo, or moving their copies about on it. */
 export type CollageMode = 'cut' | 'move';
@@ -38,8 +38,8 @@ export interface CollageHost {
   /** Cutting: the piece whose mask is being drawn, by its place in `collagePieces`. */
   readonly activePiece: number | null;
   pickPiece(i: number): void;
-  /** A new piece, of one shape, or of the mask parts copied last. */
-  cutPiece(shape: NewShape): void;
+  /** A new piece, of one part, or of the mask parts copied last. */
+  cutPiece(start: Start): void;
   pastePiece(): void;
 
   /** Moving: the copy in hand; it may be past the end of the pile. */

@@ -570,6 +570,11 @@ export const featherScale: SliderScale = {
   fromSlider: (t) => roundTo(FEATHER_MAX * (t / SLIDER_STEPS) ** 2, 4),
 };
 
+/** The bands a color range is set on, as CSS gradient stops: every hue, and
+ *  dark to light, both even to the eye (as the engine compares them). */
+export const HUE_STOPS = Array.from({ length: 13 }, (_, i) => `oklch(0.68 0.15 ${i * 30}) ${((i / 12) * 100).toFixed(1)}%`).join(', ');
+export const GRAY_STOPS = Array.from({ length: 11 }, (_, i) => `oklch(${i / 10} 0 0) ${i * 10}%`).join(', ');
+
 /** Grow slider: 5% of the long side in or out, nothing in the middle, where
  *  it catches; finer near there (quadratic). */
 export const GROW_MAX = 0.05;

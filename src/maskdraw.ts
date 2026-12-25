@@ -50,7 +50,8 @@ export interface Reads {
    *  without refining meanwhile. */
   edges?: (op: MaskOp) => Light | null;
   /** Where the two lie, in shares of the photo (all of it by default). */
-  on?: Box;
+  pictureOn?: Box;
+  edgesOn?: Box;
 }
 
 const layerOf = (b: Box): Layer => ({ x: b.x, y: b.y, w: b.w, h: b.h, v: new Float32Array(b.w * b.h) });
@@ -553,7 +554,7 @@ function drawCopy(out: Layer, copy: CopyOf, center: Pt, photo: Box, canvas: Box,
 // Parts
 
 /** Where what a part reads lies, in the pixels being drawn. */
-const lies = ({ on }: Reads, photo: Box): Box =>
+const lies = (on: Box | undefined, photo: Box): Box =>
   on ? { x: photo.x + on.x * photo.w, y: photo.y + on.y * photo.h, w: on.w * photo.w, h: on.h * photo.h } : photo;
 
 /** Masks inside masks go no deeper: a circle would never end. */
@@ -597,13 +598,13 @@ export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads:
     case 'brightness': {
       const p = reads.picture?.(depth > 0 || !!op.original);
       if (!p) break;
-      const l = readOver({ w: p.w, h: p.h, v: p.brightness() }, 1, lies(reads, photo), area);
+      const l = readOver({ w: p.w, h: p.h, v: p.brightness() }, 1, lies(reads.pictureOn, photo), area);
       inRange(l.v, op);
       return l;
     }
     case 'color': {
       const p = op.color?.length ? reads.picture?.(depth > 0 || !!op.original) : null;
-      return p ? readOver({ w: p.w, h: p.h, v: p.matching(op.color!) }, 1, lies(reads, photo), area) : out;
+      return p ? readOver({ w: p.w, h: p.h, v: p.matching(op.color!) }, 1, lies(reads.pictureOn, photo), area) : out;
     }
     case 'mask':
       return drawNamed(op.mask, photo, canvas, area, reads, depth);
@@ -673,7 +674,7 @@ export function worked(shape: Layer, op: { feather?: number; grow?: number }, ph
 /** A refined part as the engine drew it, over `area`; null until it is there. */
 export function settled(op: MaskOp, photo: Box, area: Box, reads: Reads): Layer | null {
   const l = op.refine ? reads.edges?.(op) : null;
-  return l ? readOver(l, 255, lies(reads, photo), area) : null;
+  return l ? readOver(l, 255, lies(reads.edgesOn, photo), area) : null;
 }
 
 /** One part, edge work and all, over `area`. */

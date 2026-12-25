@@ -30,6 +30,7 @@
     "./hold": "./src/hold.ts",
     "./lists": "./src/lists.ts",
     "./mask": "./src/mask.ts",
+    "./maskcolor": "./src/maskcolor.ts",
     "./maskdraw": "./src/maskdraw.ts",
     "./maskhost": "./src/maskhost.ts",
     "./maskview": "./src/maskview.ts",

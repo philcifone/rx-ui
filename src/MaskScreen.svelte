@@ -21,36 +21,48 @@
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import Copy from '@lucide/svelte/icons/copy';
   import Eraser from '@lucide/svelte/icons/eraser';
+  import MapPin from '@lucide/svelte/icons/map-pin';
+  import MapPinOff from '@lucide/svelte/icons/map-pin-off';
+  import Lasso from '@lucide/svelte/icons/lasso';
   import Paintbrush from '@lucide/svelte/icons/paintbrush';
   import Plus from '@lucide/svelte/icons/plus';
   import Scissors from '@lucide/svelte/icons/scissors';
   import Spline from '@lucide/svelte/icons/spline';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
+  import BandRange from './BandRange.svelte';
   import DoneKey from './DoneKey.svelte';
   import DualRange from './DualRange.svelte';
-  import { hold } from './hold';
+  import { hold, tip } from './hold';
   import {
     KIND_LABEL,
     KIND_SIGN,
-    SHAPE_LABEL,
+    FLOW_MIN,
+    GRAY_STOPS,
+    HUE_STOPS,
     TINTS,
     brushScale,
     featherScale,
+    growScale,
     kindOf,
     opFeather,
+    opGrow,
     opRefine,
+    partName,
+    signedPercent,
     refineScale,
     opOpacity,
     percent,
     type MaskKind,
     type MaskLook,
     type MaskOp,
+    type Press,
     type Tint,
   } from './mask';
   import MaskAdd from './MaskAdd.svelte';
+  import { MAX_COLORS, grayness } from './maskcolor';
   import type { MaskHost } from './maskhost';
-  import { SHAPE_ICON } from './maskicons';
+  import { partIcon } from './maskicons';
   import MaskParts from './MaskParts.svelte';
   import MaskToggle from './MaskToggle.svelte';
   import { OFF_PATHS } from './offpaths';
@@ -79,9 +91,11 @@
 
   type Tab = 'own' | 'edge';
   let tab = $state<Tab>('own');
-  const own = $derived(op?.shape === 'brush' || op?.shape === 'path' || op?.shape === 'brightness');
+  const OWN: MaskOp['shape'][] = ['brush', 'path', 'brightness', 'color', 'piece'];
+  const own = $derived(!!op && OWN.includes(op.shape));
+  const name = $derived(op ? partName(op, host.maskLists) : '');
   const tabs = $derived<{ id: Tab; name: string }[]>([
-    { id: 'own', name: op ? SHAPE_LABEL[op.shape] : '' },
+    { id: 'own', name },
     { id: 'edge', name: 'Edge' },
   ]);
   const at = $derived(own ? tab : 'edge');
@@ -101,6 +115,34 @@
   const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
 
   const picked = $derived(op?.shape === 'path' && host.penPoint !== null ? (op.points[host.penPoint] ?? null) : null);
+
+  /** The color in hand of a color range. */
+  const pin = $derived(op?.shape === 'color' && op.color?.length ? Math.min(host.colorPin ?? 0, op.color.length - 1) : null);
+  const inHand = $derived(op?.shape === 'color' && pin !== null ? (op.color?.[pin] ?? null) : null);
+  const gray = $derived(!!inHand && grayness(inHand.rgb) === 1);
+  /** Change it: its hues, or its light. */
+  function band(i: number, patch: { hue?: [number, number]; light?: [number, number] }) {
+    if (op?.shape !== 'color') return;
+    const color = ($state.snapshot(op.color) ?? []).map((c, k) => (k === pin ? { ...c, ...patch } : c));
+    host.updateMaskOp(id, i, { color }, false);
+  }
+  function dropColor(i: number) {
+    if (op?.shape !== 'color' || pin === null) return;
+    const color = ($state.snapshot(op.color) ?? []).filter((_, k) => k !== pin);
+    host.updateMaskOp(id, i, { color });
+    host.colorPin = color.length ? Math.min(pin, color.length - 1) : null;
+  }
+
+  const PRESSES: { id: Press; name: string; title: string }[] = [
+    { id: 'flow', name: 'Strength', title: 'Pressing harder lays down more' },
+    { id: 'size', name: 'Size', title: 'Pressing harder paints wider' },
+    { id: 'both', name: 'Both', title: 'Pressing harder lays down more, and wider' },
+  ];
+  const WHICH = [
+    { id: 'copy', name: 'Copies' },
+    { id: 'original', name: 'Original' },
+    { id: 'both', name: 'Both' },
+  ] as const;
 
   function look(next: Partial<{ look: MaskLook; tint: Tint }>) {
     // Picking a view shows it.
@@ -123,6 +165,8 @@
   set: (v: number) => void;
   done?: () => void;
   title?: string;
+  /** Its zero is in the middle, and it fills from there. */
+  middle?: boolean;
 })}
   <label class="slider">
     <span class="lbl">{o.name}</span>
@@ -132,13 +176,32 @@
       max={o.max}
       step="1"
       value={o.at}
+      class={{ middle: o.middle }}
       style:--pct="{(o.at / o.max) * 100}%"
+      style:--lo="{Math.min((o.at / o.max) * 100, 50)}%"
+      style:--hi="{Math.max((o.at / o.max) * 100, 50)}%"
       oninput={(e) => o.set(Number(e.currentTarget.value))}
       onchange={() => o.done?.()}
       title={o.title}
     />
     <span class="val">{o.text}</span>
   </label>
+{/snippet}
+
+{#snippet original(p: Extract<MaskOp, { shape: 'color' | 'brightness' }>, i: number)}
+  <!-- A named mask always reads the original: every step sees the same. -->
+  {#if !host.maskTarget?.number}
+    <label class="row">
+      <span class="grow small">Read the original photo</span>
+      <input
+        type="checkbox"
+        class="switch"
+        checked={!!p.original}
+        onchange={(e) => host.updateMaskOp(id, i, { original: e.currentTarget.checked || undefined })}
+        title="Off: the picture as the steps above have made it"
+      />
+    </label>
+  {/if}
 {/snippet}
 
 {#snippet ownSettings(p: MaskOp, i: number)}
@@ -167,6 +230,68 @@
       set: (v) => host.setTool({ hardness: v / 100 }),
       title: 'How crisp the edge of the strokes you paint next is',
     })}
+    {@render slider({
+      name: 'Flow',
+      at: Math.round(tool.flow * 100),
+      max: 100,
+      text: `${Math.round(tool.flow * 100)}%`,
+      set: (v) => host.setTool({ flow: Math.max(FLOW_MIN, v / 100) }),
+      title: 'How much each stroke lays down: strokes over one another add up',
+    })}
+    {#if tool.pen}
+      <div class="row">
+        <span class="lbl">Pressure</span>
+        <div class="segmented grow" role="radiogroup" aria-label="What pressing harder with a pen changes">
+          {#each PRESSES.map((o) => ({ ...o, on: tool.press === o.id })) as o (o.id)}
+            <button role="radio" aria-checked={o.on} class={{ on: o.on }} onclick={() => host.setTool({ press: o.id })} title={o.title}>{o.name}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+  {:else if p.shape === 'color'}
+    {#if p.color && inHand}
+      <div class="row tight">
+        <div class="swatches wrap" role="radiogroup" aria-label="Colors">
+          {#each p.color as { rgb: [r, g, b] }, k (k)}
+            <button
+              class={['swatch', { on: k === pin }]}
+              role="radio"
+              aria-checked={k === pin}
+              aria-label="Color {k + 1}"
+              style:--swatch="rgb({r} {g} {b})"
+              onclick={() => (host.colorPin = k)}
+            ></button>
+          {/each}
+        </div>
+        <span class="grow"></span>
+        <button class="icon" onclick={() => host.setTool({ pins: !tool.pins })} aria-pressed={tool.pins} title={tool.pins ? 'Hide the pins' : 'Show the pins'} aria-label="Show the pins" {@attach tip}>
+          {#if tool.pins}<MapPin size={17} strokeWidth={1.75} />{:else}<MapPinOff size={17} strokeWidth={1.75} />{/if}
+        </button>
+        <button class="icon danger" onclick={() => dropColor(i)} title="Remove this color" aria-label="Remove this color" {@attach tip}>
+          <X size={17} strokeWidth={1.75} />
+        </button>
+      </div>
+      <div class="slider">
+        <span class="lbl">Hues</span>
+        <BandRange span={inHand.hue} stops={HUE_STOPS} round label="Hues" disabled={gray} oninput={(hue) => band(i, { hue })} onchange={() => host.commit()} />
+      </div>
+      <div class="slider">
+        <span class="lbl">Dark to light</span>
+        <BandRange span={inHand.light} stops={GRAY_STOPS} label="Dark to light" oninput={(light) => band(i, { light })} onchange={() => host.commit()} />
+      </div>
+      {#if gray}<p class="note dim">This one is gray, so only its light counts.</p>{/if}
+      <p class="note dim">{p.color.length < MAX_COLORS ? 'Tap another color to add it; drag away from it to take in more like it.' : `${MAX_COLORS} colors is the most. Drag a pin to move it.`}</p>
+    {:else}
+      <p class="note dim">Tap a color on the photo. Drag away from it to take in more like it.</p>
+    {/if}
+    {@render original(p, i)}
+  {:else if p.shape === 'piece'}
+    <div class="segmented" role="radiogroup" aria-label="Which of them">
+      {#each WHICH.map((w) => ({ ...w, on: (p.which ?? 'copy') === w.id })) as w (w.id)}
+        <button role="radio" aria-checked={w.on} class={{ on: w.on }} onclick={() => host.updateMaskOp(id, i, { which: w.id === 'copy' ? undefined : w.id })}>{w.name}</button>
+      {/each}
+    </div>
+    <p class="note dim">It follows the piece as you move its copies.</p>
   {:else if p.shape === 'brightness'}
     <div class="slider">
       <span class="lbl">Range</span>
@@ -190,8 +315,11 @@
       done: () => host.commit(),
       title: 'How gently it starts and ends',
     })}
+    {@render original(p, i)}
   {:else if p.shape === 'path'}
-    {#if host.penPlacing}
+    {#if p.loop && p.points.length < 3}
+      <p class="note dim">Draw round something with one finger. It closes by itself.</p>
+    {:else if host.penPlacing}
       <div class="row">
         <span class="note dim grow">Tap to add points; drag as you place one to curve its sides. Tap the first point to close.</span>
         <button class="button" onclick={() => host.finishPen()} title="Stop adding points (Enter)">
@@ -211,7 +339,14 @@
         </button>
       </div>
     {:else}
-      <p class="note dim">Drag its points. Tap a side to add one, or a point for its handles.</p>
+      <div class="row">
+        <span class="note dim grow">Drag its points. Tap a side to add one, or a point for its handles.</span>
+        {#if p.loop}
+          <button class="icon" onclick={() => host.setPenPoints([])} title="Draw it again" aria-label="Draw the loop again" {@attach tip}>
+            <Lasso size={17} strokeWidth={1.75} />
+          </button>
+        {/if}
+      </div>
     {/if}
   {/if}
 {/snippet}
@@ -224,6 +359,16 @@
     text: `${Math.round(opOpacity(p) * 100)}%`,
     set: (v) => host.setOpsBlend(id, { opacity: v / 100 }, false),
     done: () => host.commit(),
+  })}
+  {@render slider({
+    name: 'Grow',
+    at: growScale.toSlider(opGrow(p)),
+    max: SLIDER_STEPS,
+    text: signedPercent(opGrow(p)),
+    set: (v) => host.setOpsBlend(id, { grow: growScale.fromSlider(v) }, false),
+    done: () => host.commit(),
+    title: 'Moves every edge of this part out, or in',
+    middle: true,
   })}
   {#if host.maskEdges}
     {@render slider({
@@ -275,16 +420,17 @@
 
 {#snippet addMenu()}
   <MaskAdd
-    onadd={(shape) => {
+    {host}
+    within={host.maskTarget?.number}
+    onadd={(start) => {
       adding = false;
       tab = 'own';
-      host.addComponent(id, shape);
+      host.addComponent(id, start);
     }}
     onpaste={() => {
       adding = false;
       host.pasteMaskOps(id);
     }}
-    copied={host.maskClipboard.length}
   />
 {/snippet}
 
@@ -340,12 +486,12 @@
 
     {#if sheet || inline}
       <div class="strip" bind:this={strip} aria-label="Mask parts">
-        {#each ops.map((p) => ({ p, Icon: SHAPE_ICON[p.shape] })) as { p, Icon }, i (i)}
+        {#each ops.map((p) => ({ p, Icon: partIcon(p), name: partName(p, host.maskLists) })) as { p, Icon, name }, i (i)}
           <button
             class={['button chip', { on: i === active && !adding, more: several && host.selected.includes(i), off: p.off || mask?.off }]}
             aria-pressed={i === active}
-            aria-label={SHAPE_LABEL[p.shape]}
-            title={SHAPE_LABEL[p.shape]}
+            aria-label={name}
+            title={name}
             onclick={() => {
               adding = false;
               host.selectComponent(id, i);
@@ -405,6 +551,7 @@
         {#if mask && ops.length}
           <MaskParts
             {mask}
+            lists={host.maskLists}
             {active}
             selected={host.selected}
             onpick={(i) => host.selectComponent(id, i)}
@@ -425,7 +572,7 @@
       </div>
       {#if op && active !== null}
         <div class="card">
-          <span class="serif">{several ? `${host.selected.length} parts` : SHAPE_LABEL[op.shape]}</span>
+          <span class="serif">{several ? `${host.selected.length} parts` : name}</span>
           {#if !several}
             <div class="row">{@render join(op, active)}</div>
             {@render ownSettings(op, active)}
@@ -577,6 +724,20 @@
     min-width: 0;
   }
 
+  /* Filled from the middle: out to one side, or in to the other. */
+  .middle {
+    --fill-middle: linear-gradient(to right, var(--fill-strong) var(--lo), var(--accent) var(--lo) var(--hi), var(--fill-strong) var(--hi));
+  }
+  .middle::-webkit-slider-runnable-track {
+    background: var(--fill-middle);
+  }
+  .middle::-moz-range-track {
+    background: var(--fill-middle);
+  }
+  .middle::-moz-range-progress {
+    background: none;
+  }
+
   .lbl {
     flex: none;
     width: 6.3em;
@@ -596,6 +757,10 @@
   .note {
     margin: 0;
     font-size: 0.8rem;
+  }
+
+  .small {
+    font-size: 0.9rem;
   }
 
   .segmented button {
@@ -661,6 +826,11 @@
     flex: none;
     display: flex;
     gap: 9px;
+  }
+
+  .wrap {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
   }
 
   .swatch {

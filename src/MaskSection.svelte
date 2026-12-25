@@ -42,15 +42,15 @@
 
 {#snippet add()}
   <MaskAdd
-    onadd={(shape) => {
+    {host}
+    onadd={(start) => {
       adding = false;
-      host.addComponent(id, shape);
+      host.addComponent(id, start);
     }}
     onpaste={() => {
       adding = false;
       host.pasteMaskOps(id);
     }}
-    copied={host.maskClipboard.length}
     disabled={!usable}
   />
 {/snippet}
@@ -74,6 +74,7 @@
   {#if mask}
     <MaskParts
       {mask}
+      lists={host.maskLists}
       disabled={!usable}
       onpick={(i) => host.selectComponent(id, i)}
       ontoggle={(i) => host.toggleMaskOff(id, i)}
