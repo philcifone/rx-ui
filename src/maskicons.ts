@@ -25,9 +25,5 @@ export const SHAPE_ICON: Record<MaskShape, typeof Paintbrush> = {
   piece: Puzzle,
 };
 
-/** The add menu's groups: each says how its kinds work. */
-export const SHAPE_GROUPS: { name: string; shapes: NewShape[] }[] = [
-  { name: 'Draw', shapes: ['brush', 'path'] },
-  { name: 'Shapes', shapes: ['linear', 'radial', 'rect'] },
-  { name: 'From the photo', shapes: ['brightness'] },
-];
+/** What the add menu offers: drawn by hand, shapes, then from the photo. */
+export const SHAPES: NewShape[] = ['brush', 'path', 'linear', 'radial', 'rect', 'brightness'];

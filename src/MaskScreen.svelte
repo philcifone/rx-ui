@@ -10,6 +10,9 @@
   // tabs, always one tap away. A part with no settings of its own has no
   // tabs. Desktop: the list on top and all of a part's settings under it.
   //
+  // In a card (`inline`, a Collage's): the parts and the chosen one's settings
+  // as on a phone, without the header or a panel of their own.
+  //
   // A hold on a part (or a shift-click) selects several: opacity and feather
   // then set all of them, and copy, cut and remove take them together.
   import Apple from '@lucide/svelte/icons/apple';
@@ -36,6 +39,8 @@
     featherScale,
     kindOf,
     opFeather,
+    opRefine,
+    refineScale,
     opOpacity,
     percent,
     type MaskKind,
@@ -56,8 +61,10 @@
     host: MaskHost;
     /** In a phone's bottom sheet. */
     sheet?: boolean;
+    /** In a step's card. */
+    inline?: boolean;
   }
-  let { host, sheet = false }: Props = $props();
+  let { host, sheet = false, inline = false }: Props = $props();
 
   const id = $derived(host.masking ?? '');
   const mask = $derived(host.maskTarget?.mask);
@@ -87,8 +94,8 @@
   // A lone part has nothing to limit.
   const kinds = $derived<MaskKind[]>(ops.length > 1 ? ['in', 'out', 'intersect'] : ['in', 'out']);
   const KIND_TITLE: Record<MaskKind, string> = {
-    in: 'The step shows here',
-    out: 'The step is kept away from here',
+    in: 'Part of the mask',
+    out: 'Left out of the mask',
     intersect: 'The mask above it, only where this is too',
   };
   const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
@@ -218,6 +225,17 @@
     set: (v) => host.setOpsBlend(id, { opacity: v / 100 }, false),
     done: () => host.commit(),
   })}
+  {#if host.maskEdges}
+    {@render slider({
+      name: 'Refine',
+      at: refineScale.toSlider(opRefine(p)),
+      max: SLIDER_STEPS,
+      text: percent(opRefine(p)),
+      set: (v) => host.setOpsBlend(id, { refine: refineScale.fromSlider(v) }, false),
+      done: () => host.commit(),
+      title: "Settles this part onto the photo's own edges, looking this far around for them",
+    })}
+  {/if}
   {@render slider({
     name: 'Feather',
     at: featherScale.toSlider(opFeather(p)),
@@ -270,7 +288,8 @@
   />
 {/snippet}
 
-<div class={['screen', { sheet }]} role="group" aria-label="Mask">
+<div class={['screen', { sheet, inline }]} role="group" aria-label="Mask">
+  {#if !inline}
   <div class="head lip">
     <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
     <button
@@ -293,9 +312,10 @@
     </button>
     <DoneKey title="Done with the mask (Enter)" onclick={() => host.stopMasking()} />
   </div>
+  {/if}
 
-  <div class="settings scroll-well">
-    {#if tool.views}
+  <div class={['settings', { 'scroll-well': !inline }]}>
+    {#if tool.views && !inline}
       <div class="card views">
         <div class="segmented looks" role="radiogroup" aria-label="Show the mask as">
           {#each LOOKS.map((l) => ({ ...l, on: tool.show && tool.look === l.id })) as { on, ...l } (l.id)}
@@ -318,26 +338,28 @@
       </div>
     {/if}
 
-    {#if sheet}
+    {#if sheet || inline}
       <div class="strip" bind:this={strip} aria-label="Mask parts">
         {#each ops.map((p) => ({ p, Icon: SHAPE_ICON[p.shape] })) as { p, Icon }, i (i)}
           <button
             class={['button chip', { on: i === active && !adding, more: several && host.selected.includes(i), off: p.off || mask?.off }]}
             aria-pressed={i === active}
+            aria-label={SHAPE_LABEL[p.shape]}
+            title={SHAPE_LABEL[p.shape]}
             onclick={() => {
               adding = false;
               host.selectComponent(id, i);
             }}
             {@attach hold(() => host.toggleSelected(id, i), { touchOnly: true })}
           >
-            <span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>
-            <Icon size={17} strokeWidth={1.75} />
-            {SHAPE_LABEL[p.shape]}
+            {#if ops.length > 1 || kindOf(mask, p) !== 'in'}<span class="sign">{KIND_SIGN[kindOf(mask, p)]}</span>{/if}
+            <Icon size={18} strokeWidth={1.75} />
           </button>
         {/each}
         {#if ops.length}
-          <button class={['button chip', { on: adding }]} onclick={() => (adding = !adding)} aria-expanded={adding} aria-label="Add a part" title="Add a part">
+          <button class={['button chip', { on: adding }]} onclick={() => (adding = !adding)} aria-expanded={adding} aria-label={inline ? undefined : 'Add a part'} title="Add a part">
             <Plus size={18} strokeWidth={1.75} />
+            {#if inline}Add to cut{/if}
           </button>
         {/if}
       </div>
@@ -485,6 +507,25 @@
     padding: 14px var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));
   }
 
+  /* In a card: its own parts, one under another. */
+  .inline,
+  .inline .settings {
+    display: contents;
+  }
+  .inline::after {
+    display: none;
+  }
+  .inline .card {
+    --under: var(--card);
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .inline .strip {
+    margin: -4px -14px;
+    padding: 4px 14px 9px;
+  }
+
   .card {
     --under: var(--card);
     background: var(--card);
@@ -579,8 +620,10 @@
   .chip {
     flex: none;
     gap: 7px;
+    min-width: 48px;
     min-height: 40px;
     padding: 4px 11px;
+    justify-content: center;
     white-space: nowrap;
     user-select: none;
     -webkit-user-select: none;

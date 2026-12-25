@@ -22,8 +22,10 @@
     usable: boolean;
     /** What it is called here: "step", "jam", "group". */
     what?: string;
+    /** Whether it may be given a mask here; one it has shows all the same. */
+    maskable?: boolean;
   }
-  let { host, id, mask, opacity, onopacity, usable, what = 'step' }: Props = $props();
+  let { host, id, mask, opacity, onopacity, usable, what = 'step', maskable = true }: Props = $props();
 
   const ops = $derived(mask?.op ?? []);
   let adding = $state(false);
@@ -78,6 +80,7 @@
       onremove={(i) => host.removeMaskOps(id, [i])}
     />
   {/if}
+  {#if maskable || mask}
   <div class="row actions">
     <button class="plain add" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding} title="Choose where this {what} shows">
       <Plus size={16} strokeWidth={1.75} />
@@ -90,6 +93,7 @@
       </button>
     {/if}
   </div>
+  {/if}
   {#if adding}{@render add()}{/if}
 </section>
 

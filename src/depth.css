@@ -92,6 +92,10 @@
   --scan-slide: 1.5px;
   --roll-w: 8px;
   --tab-shadow: 0.28;
+  /* The lights of the color channels (ChannelLed): Gruvbox's. */
+  --led-red: #cc241d;
+  --led-green: #98971a;
+  --led-blue: #458588;
   --tab-y: 3px;
   --tab-blur: 9px;
 
@@ -124,6 +128,9 @@
     --scan-roll: 0.1;
     --scan-lit: 0.85;
     --tab-shadow: 0.4;
+    --led-red: #fb4934;
+    --led-green: #b8bb26;
+    --led-blue: #83a598;
   }
 }
 :root[data-theme='dark'] {
@@ -147,6 +154,9 @@
   --scan-roll: 0.1;
   --scan-lit: 0.85;
   --tab-shadow: 0.4;
+  --led-red: #fb4934;
+  --led-green: #b8bb26;
+  --led-blue: #83a598;
 }
 
 /* Registered as numbers, so they can animate as a key goes down.

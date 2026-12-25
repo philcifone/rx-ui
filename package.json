@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -11,6 +11,9 @@
   "exports": {
     "./depth.css": "./src/depth.css",
     "./tiles": "./src/tiles.ts",
+    "./ChannelLed.svelte": "./src/ChannelLed.svelte",
+    "./CollageCard.svelte": "./src/CollageCard.svelte",
+    "./CollageStage.svelte": "./src/CollageStage.svelte",
     "./DoneKey.svelte": "./src/DoneKey.svelte",
     "./EditBar.svelte": "./src/EditBar.svelte",
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
@@ -22,7 +25,10 @@
     "./MaskToggle.svelte": "./src/MaskToggle.svelte",
     "./ShakeRow.svelte": "./src/ShakeRow.svelte",
     "./Toolbox.svelte": "./src/Toolbox.svelte",
+    "./collage": "./src/collage.ts",
+    "./collagehost": "./src/collagehost.ts",
     "./hold": "./src/hold.ts",
+    "./lists": "./src/lists.ts",
     "./mask": "./src/mask.ts",
     "./maskdraw": "./src/maskdraw.ts",
     "./maskhost": "./src/maskhost.ts",

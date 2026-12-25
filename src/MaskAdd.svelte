@@ -1,66 +1,51 @@
 <script lang="ts">
-  // What a mask can be made of, in three groups, and Paste while there is
-  // something to paste.
+  // What a mask can be made of, as one row of icon keys (a hold or the mouse
+  // shows a key's name), and Paste with them while there is something to paste.
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
+  import { tip } from './hold';
   import { SHAPE_LABEL, type NewShape } from './mask';
-  import { SHAPE_GROUPS, SHAPE_ICON } from './maskicons';
+  import { SHAPES, SHAPE_ICON } from './maskicons';
 
   interface Props {
     onadd: (shape: NewShape) => void;
     onpaste: () => void;
     /** How many parts are waiting to be pasted. */
     copied: number;
+    /** What the keys are for, for a screen reader. */
+    label?: string;
     disabled?: boolean;
   }
-  let { onadd, onpaste, copied, disabled = false }: Props = $props();
+  let { onadd, onpaste, copied, label = 'Add to the mask', disabled = false }: Props = $props();
+  const paste = $derived(`Paste ${copied} ${copied === 1 ? 'part' : 'parts'}`);
 </script>
 
-<div class="menu">
-  {#each SHAPE_GROUPS as g (g.name)}
-    <div class="group" role="group" aria-label={g.name}>
-      <span class="section-label">{g.name}</span>
-      <div class="keys">
-        {#each g.shapes.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
-          <button class="button" onclick={() => onadd(shape)} {disabled}>
-            <Icon size={17} strokeWidth={1.75} />
-            <span>{SHAPE_LABEL[shape]}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
+<div class="row" role="group" aria-label={label}>
+  {#each SHAPES.map((shape) => ({ shape, Icon: SHAPE_ICON[shape] })) as { shape, Icon } (shape)}
+    <button class="button" onclick={() => onadd(shape)} {disabled} title={SHAPE_LABEL[shape]} aria-label={SHAPE_LABEL[shape]} {@attach tip}>
+      <Icon size={18} strokeWidth={1.75} />
+    </button>
   {/each}
   {#if copied}
-    <button class="button" onclick={onpaste} {disabled}>
-      <ClipboardPaste size={16} strokeWidth={1.75} />
-      Paste {copied} {copied === 1 ? 'part' : 'parts'}
+    <button class="button" onclick={onpaste} {disabled} title={paste} aria-label={paste} {@attach tip}>
+      <ClipboardPaste size={18} strokeWidth={1.75} />
     </button>
   {/if}
 </div>
 
 <style>
-  .menu,
-  .group {
+  .row {
     display: flex;
-    flex-direction: column;
-    gap: 7px;
+    gap: 6px;
   }
 
-  .menu {
-    gap: 12px;
-  }
-
-  .keys {
+  .button {
+    flex: 1;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 9px;
-  }
-
-  .keys .button {
-    flex-direction: column;
-    gap: 3px;
-    padding: 7px 2px;
-    min-height: 50px;
-    font-size: 0.78rem;
+    place-items: center;
+    min-width: 0;
+    max-width: 72px;
+    min-height: 40px;
+    padding: 0;
     color: var(--accent);
   }
 </style>

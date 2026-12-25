@@ -9,7 +9,11 @@ import type { Light } from './maskdraw';
 export interface MaskHost {
   /** What is being edited: a step's or a group's id, or null. */
   readonly masking: string | null;
-  /** Its mask, and what the screen calls it ("Exposure"). */
+  /**
+   * Its mask, and what the screen calls it ("Exposure"). It may be a named mask
+   * in the setlist's list (lists.ts), as a Collage piece's is: the app gives
+   * that an id of its own, and removing its last part removes the piece.
+   */
   readonly maskTarget: { mask?: Mask; name: string } | null;
   /** The part being edited, and every part selected (that one included). */
   readonly activeOp: number | null;
@@ -21,7 +25,7 @@ export interface MaskHost {
 
   /** Changes; `commit` false while a finger is still down. */
   updateMaskOp(id: string, index: number, patch: Partial<MaskOp>, commit?: boolean): void;
-  setOpsBlend(id: string, patch: { opacity?: number; feather?: number }, commit?: boolean): void;
+  setOpsBlend(id: string, patch: { opacity?: number; feather?: number; refine?: number }, commit?: boolean): void;
   setMaskOpKind(id: string, index: number, kind: MaskKind): void;
   toggleMaskOff(id: string, index?: number): void;
   removeMaskOps(id: string, indices: number[]): void;
@@ -51,6 +55,16 @@ export interface MaskHost {
   readonly revision: number;
   readonly imageRevision: number;
   /** The picture's brightness as it reaches the step, lying over what is
-   *  shown of it; null until it is there. Only a brightness part needs it. */
+   *  shown of it; null until it is there. Only a brightness part needs it. A
+   *  named mask reads the original photo instead, before any
+   *  step: the engine does. */
   readonly maskLight: Light | null;
+  /**
+   * Each refined part as the engine draws it alone, edges and all, by its
+   * `shapeKey`, lying over what is shown of the picture. The app asks for them
+   * when a change is done (a finger lifts), and whenever refine or feather
+   * move. One made with another refine or feather will do until its own comes.
+   * An app without it has no Refine slider.
+   */
+  readonly maskEdges?: ReadonlyMap<string, Light>;
 }

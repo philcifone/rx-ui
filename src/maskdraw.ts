@@ -479,11 +479,10 @@ export interface Light {
   v: ArrayLike<number>;
 }
 
-/** A brightness range over `area`, read from `light`, which lies over `on`. */
-export function drawBrightness(op: { low: number; high: number; soft: number }, light: Light, on: Box, area: Box): Layer {
+/** `light`, which lies over `on`, read over `area`, 0 to 1. */
+export function drawLight(light: Light, on: Box, area: Box): Layer {
   const out = layerOf(area);
   const clamp = (v: number, n: number) => Math.min(n - 1, Math.max(0, v));
-  const { low, high, soft } = op;
   for (let y = 0, k = 0; y < area.h; y++) {
     const fy = ((area.y + y + 0.5 - on.y) / on.h) * light.h - 0.5;
     const y0 = Math.floor(fy);
@@ -493,14 +492,25 @@ export function drawBrightness(op: { low: number; high: number; soft: number }, 
       const x0 = Math.floor(fx);
       const [c0, c1, tx] = [clamp(x0, light.w), clamp(x0 + 1, light.w), fx - x0];
       const v = light.v;
-      const l = ((v[r0 + c0] * (1 - tx) + v[r0 + c1] * tx) * (1 - ty) + (v[r1 + c0] * (1 - tx) + v[r1 + c1] * tx) * ty) / 255;
-      out.v[k] =
-        soft > 0
-          ? Math.min(Math.min(1, Math.max(0, (l - (low - soft)) / soft)), Math.min(1, Math.max(0, (high + soft - l) / soft)))
-          : low <= l && l <= high
-            ? 1
-            : 0;
+      out.v[k] = ((v[r0 + c0] * (1 - tx) + v[r0 + c1] * tx) * (1 - ty) + (v[r1 + c0] * (1 - tx) + v[r1 + c1] * tx) * ty) / 255;
     }
+  }
+  return out;
+}
+
+/** A brightness range over `area`, read from `light`, which lies over `on`. */
+export function drawBrightness(op: { low: number; high: number; soft: number }, light: Light, on: Box, area: Box): Layer {
+  const out = drawLight(light, on, area);
+  const { low, high, soft } = op;
+  const v = out.v;
+  for (let k = 0; k < v.length; k++) {
+    const l = v[k];
+    v[k] =
+      soft > 0
+        ? Math.min(Math.min(1, Math.max(0, (l - (low - soft)) / soft)), Math.min(1, Math.max(0, (high + soft - l) / soft)))
+        : low <= l && l <= high
+          ? 1
+          : 0;
   }
   return out;
 }

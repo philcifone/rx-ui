@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MaskOp, Stroke } from './mask';
+import { shapeKey, type MaskOp, type Stroke } from './mask';
 import { drawMask, type Box } from './maskdraw';
 import { MaskView, paintMask } from './maskview';
 
@@ -55,6 +55,31 @@ describe('a mask kept on the screen', () => {
       expect(worst(v, [brush([s1, s], feather), rect])).toBeLessThan(0.002);
     });
   }
+
+  it('a refined part is drawn plain until it settles, and again when it changes', () => {
+    const fine = (stroke: Stroke[]): MaskOp => ({ ...brush(stroke, 0.02), refine: 0.02 });
+    let edges: string | null = null;
+    const v = new MaskView(undefined, (op, area) => (shapeKey(op) === edges ? { ...area, v: new Float32Array(area.w * area.h).fill(0.5) } : null));
+    v.update([fine([s1])], false);
+    v.place(photo, photo, screen);
+    expect(worst(v, [brush([s1], 0.02)])).toBeLessThan(SAME);
+    expect(v.settle()).toBeNull();
+    edges = shapeKey(brush([s1]));
+    expect(v.settle()).not.toBeNull();
+    expect(v.mask.v.every((x) => x === 0.5)).toBe(true);
+    // Another refine or feather, the same shape: still settled.
+    v.update([{ ...fine([s1]), refine: 0.03, feather: 0.01 }], false);
+    expect(v.mask.v.every((x) => x === 0.5)).toBe(true);
+    v.update([fine([s1])], false);
+    // A stroke dropped halfway puts it back; one more shows where it is, and
+    // what it did not touch stays settled.
+    v.stroke(0, s2);
+    v.endLive();
+    expect(v.mask.v.every((x) => x === 0.5)).toBe(true);
+    v.update([fine([s1, s2])], false);
+    expect(v.mask.v.some((x) => x !== 0.5)).toBe(true);
+    expect(v.mask.v[0]).toBe(0.5);
+  });
 
   it('a stroke dropped halfway leaves nothing', () => {
     const v = viewOf([brush([s1], 0.02), rect]);
