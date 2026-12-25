@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.8.1 (2026-12-25)
 
 - The smush line has no hold: its handle takes a finger at once. A finger that moved
   before the hold was up scrolled the list instead. A swipe that starts on the handle
