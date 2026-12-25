@@ -278,6 +278,39 @@ dialog {
   box-shadow: var(--lip-shade-up);
 }
 
+/* A pane that is all one color, the well's floor, from its handle down: put
+   .one-pane on the pane itself. No edge crosses it where the scrolling part
+   starts. The cards pass under the handle or a tool's header with a short
+   fade in place of the shade. An app that leaves the class out keeps the
+   lighter bars and their shade. A header or bar in it takes its color from
+   --pane, if it is set. */
+.one-pane {
+  --pane: color-mix(in srgb, var(--track) var(--track-ink), var(--bg));
+  --pane-fade: 10px;
+  --under: var(--pane);
+  background: var(--pane);
+}
+.one-pane .scroll-well {
+  --under: var(--pane);
+  background: var(--pane);
+}
+/* Each fade starts 2 px inside the bar it comes from, solid until the edge.
+   Laid edge to edge, an iPhone leaves a row of pixels between the two when
+   the pane's height is not a whole number of them: a bright line. */
+.one-pane .lip::after,
+.one-pane .well-frame::before {
+  margin-top: -2px;
+  height: calc(var(--pane-fade) + 2px);
+  background: linear-gradient(var(--pane) 2px, transparent);
+  box-shadow: none;
+}
+.one-pane .lip-up::after {
+  margin-bottom: -2px;
+  height: calc(var(--pane-fade) + 2px);
+  background: linear-gradient(transparent, var(--pane) calc(100% - 2px));
+  box-shadow: none;
+}
+
 /* Text fields: a shallow well, its floor the tracks'. */
 :root {
   --field:
@@ -427,6 +460,21 @@ select:focus {
 .key.call:focus-visible::before,
 .button.primary:focus-visible::before {
   filter: brightness(1.1);
+}
+
+/* A hardware key whose icon is its light, in place of an LED (.raised.glow,
+   for an on/off or a mode): a dark lamp while off; .lit, or under the
+   finger, it glows as an LED does. A key that opens a screen, lit for what
+   was set there (.opens), glows only when .lit. */
+.raised.glow > svg {
+  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  transition:
+    color 0.1s,
+    filter 0.1s;
+}
+.raised.glow:is(.lit, :active:not(.opens)):not(:disabled) > svg {
+  color: var(--accent);
+  filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent));
 }
 
 /* Flat: a bare icon, for what is always there and never the point (a sheet's

@@ -5,9 +5,10 @@
   // apple that shows or hides the mask, the arrow beside it for the other
   // views and the colors, and Done.
   //
-  // Phone (`sheet`): the parts in a strip, then the chosen one in tabs: its
-  // own settings, its Edge, and whether it paints in or out. Desktop: the list on
-  // top and all of a part's settings under it.
+  // Phone (`sheet`): the parts in a strip, then the chosen one in two tabs,
+  // its own settings and its Edge; whether it paints in or out is under the
+  // tabs, always one tap away. A part with no settings of its own has no
+  // tabs. Desktop: the list on top and all of a part's settings under it.
   //
   // A hold on a part (or a shift-click) selects several: opacity and feather
   // then set all of them, and copy, cut and remove take them together.
@@ -69,15 +70,14 @@
   let adding = $state(false);
   const menu = $derived(adding || !ops.length);
 
-  type Tab = 'own' | 'edge' | 'join';
+  type Tab = 'own' | 'edge';
   let tab = $state<Tab>('own');
   const own = $derived(op?.shape === 'brush' || op?.shape === 'path' || op?.shape === 'brightness');
   const tabs = $derived<{ id: Tab; name: string }[]>([
-    ...(own && op ? [{ id: 'own' as const, name: SHAPE_LABEL[op.shape] }] : []),
+    { id: 'own', name: op ? SHAPE_LABEL[op.shape] : '' },
     { id: 'edge', name: 'Edge' },
-    { id: 'join', name: 'In / Out' },
   ]);
-  const at = $derived(tabs.some((t) => t.id === tab) ? tab : tabs[0].id);
+  const at = $derived(own ? tab : 'edge');
 
   const LOOKS: { id: MaskLook; name: string }[] = [
     { id: 'color', name: 'Color' },
@@ -86,6 +86,11 @@
   ];
   // A lone part has nothing to limit.
   const kinds = $derived<MaskKind[]>(ops.length > 1 ? ['in', 'out', 'intersect'] : ['in', 'out']);
+  const KIND_TITLE: Record<MaskKind, string> = {
+    in: 'The step shows here',
+    out: 'The step is kept away from here',
+    intersect: 'The mask above it, only where this is too',
+  };
   const rgb = (t: Tint) => `rgb(${TINTS[t].join(' ')})`;
 
   const picked = $derived(op?.shape === 'path' && host.penPoint !== null ? (op.points[host.penPoint] ?? null) : null);
@@ -225,9 +230,9 @@
 {/snippet}
 
 {#snippet join(p: MaskOp, i: number)}
-  <div class="segmented" role="radiogroup" aria-label="What it does">
+  <div class="segmented grow" role="radiogroup" aria-label="In or out">
     {#each kinds.map((k) => ({ k, on: kindOf(mask, p) === k })) as { k, on } (k)}
-      <button role="radio" aria-checked={on} class={{ on }} onclick={() => host.setMaskOpKind(id, i, k)}>{KIND_LABEL[k]}</button>
+      <button role="radio" aria-checked={on} class={{ on }} onclick={() => host.setMaskOpKind(id, i, k)} title={KIND_TITLE[k]}>{KIND_LABEL[k]}</button>
     {/each}
   </div>
 {/snippet}
@@ -350,20 +355,21 @@
           {:else}
             <!-- The chip and the first tab say which part it is. -->
             <div class="row part">
-              <div class="segmented grow" role="tablist" aria-label="Settings">
-                {#each tabs as t (t.id)}
-                  <button role="tab" aria-selected={at === t.id} class={{ on: at === t.id }} onclick={() => (tab = t.id)}>{t.name}</button>
-                {/each}
-              </div>
+              {#if own}
+                <div class="segmented grow" role="tablist" aria-label="Settings">
+                  {#each tabs as t (t.id)}
+                    <button role="tab" aria-selected={at === t.id} class={{ on: at === t.id }} onclick={() => (tab = t.id)}>{t.name}</button>
+                  {/each}
+                </div>
+              {:else}{@render join(op, active)}{/if}
               <MaskToggle off={!!op.off || !!mask?.off} what="this part" onclick={() => host.toggleMaskOff(id, active)} />
               {@render trash()}
             </div>
+            {#if own}<div class="row">{@render join(op, active)}</div>{/if}
             {#if at === 'own'}
               {@render ownSettings(op, active)}
-            {:else if at === 'edge'}
-              {@render edge(op)}
             {:else}
-              {@render join(op, active)}
+              {@render edge(op)}
               <div class="row">
                 <span class="grow"></span>
                 {@render clipboard()}
@@ -398,9 +404,11 @@
       {#if op && active !== null}
         <div class="card">
           <span class="serif">{several ? `${host.selected.length} parts` : SHAPE_LABEL[op.shape]}</span>
-          {#if !several}{@render ownSettings(op, active)}{/if}
+          {#if !several}
+            <div class="row">{@render join(op, active)}</div>
+            {@render ownSettings(op, active)}
+          {/if}
           {@render edge(op)}
-          {#if !several}{@render join(op, active)}{/if}
         </div>
       {/if}
     {/if}
@@ -427,7 +435,7 @@
     box-shadow: var(--lip-shade-up);
   }
 
-  /* As Edit mode's Steps header, to the pixel. */
+  /* As every tool's header: as high as a finger needs, its keys centered. */
   .head {
     flex: none;
     position: relative; /* its shade falls over the settings */
@@ -435,10 +443,10 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    min-height: 38px;
-    padding: 12px var(--pad) 6px calc(var(--pad) + 4px);
-    --under: var(--bg);
-    background: var(--bg);
+    min-height: 44px;
+    padding: 0 var(--pad) 0 calc(var(--pad) + 4px);
+    --under: var(--pane, var(--bg));
+    background: var(--under);
   }
 
   .title {

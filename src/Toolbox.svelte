@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A card's Toolbox: how and where a step applies (masks and opacity, and
-  // whatever else the app has), folded under one heading, so the card shows
-  // the step's own settings first.
+  // A card's Toolbox: the settings a step has besides its own (glitchRx's
+  // samples, placement and seed), folded under one heading, so the card
+  // shows the step's own first. Opacity and the mask are not in it: they
+  // are a section of the card (MaskSection).
   //
   // The heading says what it holds, and a dot shows when something inside
   // differs from a new step's, so a shut Toolbox says whether to look. The
@@ -15,13 +16,13 @@
   interface Props {
     open: boolean;
     ontoggle: () => void;
-    /** Kept open, the heading disabled: its mask is being edited. */
+    /** Kept open, the heading disabled: something in it is being used. */
     held?: boolean;
     /** Something inside differs from a new step's. */
     set?: boolean;
-    /** A word after the heading, as "group" on a group's Toolbox. */
+    /** A word after the heading. */
     tag?: string;
-    /** What it holds, after that: "masks & opacity". */
+    /** What it holds, after that: "samples & seed". */
     holds: string;
     children: Snippet;
   }

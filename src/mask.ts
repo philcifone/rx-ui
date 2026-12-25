@@ -2,7 +2,8 @@
 // card, kept here so they can be tested.
 //
 // A mask is a stack of components (brushes, linear gradients, radials,
-// rectangles, pen paths, brightness ranges), each added, subtracted or intersected with the mask
+// ellipses, rectangles, pen paths, brightness and color ranges, the photo's
+// named masks and pieces), each added, subtracted or intersected with the mask
 // so far. Every component stays editable: a radial keeps its centre and
 // edge, so it can be dragged and resized later; a brush keeps its strokes,
 // and its eraser only takes back its own paint.
@@ -45,7 +46,24 @@ export type MaskOp = MaskCommon &
     /** A closed pen outline: [x, y] corners and [x, y, hx, hy] smooth points (see lib/shapes.ts). */
     | { shape: 'path'; points: number[][] }
     | { shape: 'brightness'; low: number; high: number; soft: number }
+    /** An ellipse, placed as a rectangle is. */
+    | { shape: 'ellipse'; center: [number, number]; size: [number, number]; angle?: number }
+    /** The pixels near a few colors picked from the photo; `original` picks
+     *  from the photo itself, not the picture as it reaches the step. */
+    | { shape: 'color'; color?: ColorPin[]; original?: boolean }
+    /** One of the setlist's named masks, counted from 1. */
+    | { shape: 'mask'; mask: number }
+    /** A piece of the photo, counted from 1: its copies, its original, or both. */
+    | { shape: 'piece'; piece: number; which?: 'copy' | 'original' | 'both' }
   );
+
+/** A color picked from the photo, with its spans of hue and light ([middle, half]). */
+export interface ColorPin {
+  rgb: [number, number, number];
+  at: [number, number];
+  hue: [number, number];
+  light: [number, number];
+}
 
 /** What every mask component has besides its shape. */
 export interface MaskCommon {
@@ -59,6 +77,10 @@ export interface MaskCommon {
 }
 
 export type MaskShape = MaskOp['shape'];
+
+/** The kinds the add menu starts. The others show in a list, and are kept,
+ *  but have no controls yet. */
+export type NewShape = 'brush' | 'linear' | 'radial' | 'rect' | 'path' | 'brightness';
 
 /** Where a step's result shows. The server omits empty and default fields. */
 export interface Mask {
@@ -137,6 +159,10 @@ export const SHAPE_LABEL: Record<MaskShape, string> = {
   rect: 'Rectangle',
   path: 'Pen',
   brightness: 'Brightness',
+  ellipse: 'Ellipse',
+  color: 'Color range',
+  mask: 'Mask',
+  piece: 'Piece',
 };
 
 /** A short description for the component list. */
@@ -154,7 +180,12 @@ export function opDetail(op: MaskOp): string {
       const n = op.points.length;
       return n === 0 ? 'no points yet' : `${n} ${n === 1 ? 'point' : 'points'}`;
     }
+    case 'color': {
+      const n = op.color?.length ?? 0;
+      return n === 0 ? 'no colors yet' : `${n} ${n === 1 ? 'color' : 'colors'}`;
+    }
     case 'rect':
+    case 'ellipse':
       return op.angle ? `turned ${Math.round(op.angle)}\u00b0` : '';
     default:
       return '';
@@ -167,7 +198,7 @@ export function opDetail(op: MaskOp): string {
  * (radius a fifth of the longer side), a linear fades from a
  * quarter of the way down to three quarters.
  */
-export function newComponent(shape: MaskShape, aspect: number, others: number): MaskOp {
+export function newComponent(shape: NewShape, aspect: number, others: number): MaskOp {
   switch (shape) {
     case 'brush':
       return { shape, mode: 'add', stroke: [] };
@@ -559,4 +590,4 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
 
 /** What each way of joining the parts above it is written as in the list. */
 export const KIND_SIGN: Record<MaskKind, string> = { in: '+', out: '\u2212', intersect: '\u2229' };
-export const KIND_LABEL: Record<MaskKind, string> = { in: 'Paint in', out: 'Paint out', intersect: 'Intersect' };
+export const KIND_LABEL: Record<MaskKind, string> = { in: 'In', out: 'Out', intersect: 'Intersect' };

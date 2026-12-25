@@ -3,6 +3,33 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.4.0 (2026-12-24)
+
+- `MaskSection.svelte` is a plain section of the card, no longer inside a
+  Toolbox: opacity, the mask's parts, and Add mask, always in sight, under a
+  hairline and padding of its own. With no mask there is only the Add mask
+  key. **Drop** `open`, `ontoggle` and `tag`, and the app's store of which
+  ones are open.
+- `Toolbox.svelte` stays, for an app's other settings.
+- `GroupPanel.svelte`: the `toolbox` snippet is now `blend`.
+- `DoneKey.svelte` is a gray key with a green check, 34 px high in a 44 px
+  target, in every header; in `EditBar.svelte` it is as high as its
+  neighbours. `MaskScreen`'s header is 44 px high with its keys centered; an
+  app's own headers with a Done should match (`min-height: 44px`, no padding
+  above or below).
+- `MaskScreen`: In and Out (and Intersect) are keys under the part's tabs,
+  always one tap away, and no longer a tab of their own. They say only "In"
+  and "Out". Copy, cut and paste are at the foot of Edge on a phone.
+- `depth.css`: `.one-pane`, for a pane of one color from its handle down.
+  Nothing changes without the class. `.raised.glow`, a hardware key whose
+  icon lights (`.lit`, or pressed) in place of an LED; with `.opens`, for a
+  key that opens a screen, only when `.lit`.
+- `mask`: the parts `glitchrx-core` 0.12.0 added, `ellipse`, `color`, `mask`
+  and `piece`, with names and icons, so a list no longer shows blank rows.
+  They are not drawn in the browser yet and have no controls. **Replaces**
+  the apps' `NewMaskOp` and `ColorPin`. `newComponent` and the host's
+  `addComponent` take `NewShape`, the kinds the add menu starts.
+
 ## 0.3.0 (2026-12-24)
 
 The mask tools, moved here from the apps and rebuilt around the real mask.

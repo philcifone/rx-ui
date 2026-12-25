@@ -389,6 +389,11 @@ export function drawShape(op: MaskOp, photo: Box, area: Box): Layer {
       break;
     case 'brightness':
       break; // the app's (see above)
+    case 'ellipse':
+    case 'color':
+    case 'mask':
+    case 'piece':
+      break; // not drawn here yet, only by the engine
   }
   return out;
 }

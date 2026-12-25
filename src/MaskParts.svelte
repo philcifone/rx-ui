@@ -1,7 +1,7 @@
 <script lang="ts">
   // A mask's parts as a list that reads like a sum: how each joins the ones
   // above it (+, −, ∩), what it is, its switch and its trash can. In a
-  // step's Toolbox a tap opens the mask screen; on the screen it picks the
+  // step's card a tap opens the mask screen; on the screen it picks the
   // part, and a hold (or a shift-click) selects several.
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { hold } from './hold';
