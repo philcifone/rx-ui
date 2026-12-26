@@ -3,6 +3,14 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.8.2 (2026-12-25)
+
+- **Deleting a step** is one movement: `closegap` (`closeGap(cards, well, remove)`). The
+  card slips off to the left and fades while the list closes its gap, groups and the
+  scroll position keeping up. Only what the pane shows of a long card is animated.
+  `cards` are the `<li>`s, `well` the box that scrolls, and the list's own `animate:flip`
+  can stay. **Replaces** photoRx's `lib/slideaway.ts` and glitchRx's `lib/closegap.ts`.
+
 ## 0.8.1 (2026-12-25)
 
 - The smush line has no hold: its handle takes a finger at once. A finger that moved
