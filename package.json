@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -34,6 +34,7 @@
     "./SmushLine.svelte": "./src/SmushLine.svelte",
     "./Toolbox.svelte": "./src/Toolbox.svelte",
     "./XMark.svelte": "./src/XMark.svelte",
+    "./closegap": "./src/closegap.ts",
     "./collage": "./src/collage.ts",
     "./collagehost": "./src/collagehost.ts",
     "./crop": "./src/crop.ts",
