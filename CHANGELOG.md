@@ -3,6 +3,11 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.8.3 (2026-12-26)
+
+- The Masks card's chevron stays at the end of its row, open or folded. The plus comes
+  in before it, where it used to push it aside.
+
 ## 0.8.2 (2026-12-25)
 
 - **Deleting a step** is one movement: `closegap` (`closeGap(cards, well, remove)`). The
