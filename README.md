@@ -27,6 +27,7 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/XMark.svelte` | The cross that closes things. |
 | `rx-ui/AddMaskKey.svelte` | Add mask, lit while there is one in use. |
 | `rx-ui/MaskToggle.svelte`, `rx-ui/DualRange.svelte` | A mask's switch; the two-ended slider. |
+| `rx-ui/closegap` | A deleted step slipping away while the others close its gap. |
 | `rx-ui/slider`, `rx-ui/scroll` | Slider scales; scrolling one box, not the page. |
 | `rx-ui/hold` | Press and hold (`hold`), and an icon button's name shown while held (`tip`; the app styles `.tip-bubble`). |
 | `rx-ui/words` | What the app calls a step (`{ one: 'jam', many: 'jams' }`), for the components' words. |
