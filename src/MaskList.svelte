@@ -38,10 +38,11 @@
         <VenetianMask size={18} strokeWidth={1.75} />
         <span class="serif">Masks</span>
         <span class="dim count">{tiles.length}</span>
+        <!-- At the end of the row, open or not: the plus comes in before it. -->
         <span class={['turn', { open }]}><ChevronDown size={17} strokeWidth={1.75} /></span>
       </button>
       {#if open}
-        <button class="icon" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding} title="New mask" aria-label="New mask" {@attach tip}>
+        <button class="icon plus" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding} title="New mask" aria-label="New mask" {@attach tip}>
           <Plus size={18} strokeWidth={1.75} />
         </button>
       {/if}
@@ -85,15 +86,19 @@
   }
 
   .head {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-right: -6px;
+    position: relative;
+  }
+
+  /* Over the fold button, which is the whole row, clear of its chevron. */
+  .plus {
+    position: absolute;
+    right: 27px;
+    top: 50%;
+    translate: 0 -50%;
   }
 
   .fold {
-    flex: 1;
-    min-width: 0;
+    width: 100%;
     min-height: 40px;
     display: flex;
     align-items: center;
