@@ -1,6 +1,6 @@
 {
   "name": "rx-ui",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "The web pieces shared by photoRx and glitchRx, as TypeScript and Svelte source.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -43,6 +43,7 @@
     "./dragorder": "./src/dragorder.ts",
     "./dragrows": "./src/dragrows.ts",
     "./hold": "./src/hold.ts",
+    "./hoverscroll": "./src/hoverscroll.ts",
     "./lists": "./src/lists.ts",
     "./mask": "./src/mask.ts",
     "./maskcolor": "./src/maskcolor.ts",
