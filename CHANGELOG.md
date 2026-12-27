@@ -14,6 +14,10 @@ before 1.0, a change that breaks an import bumps the middle number.
   `stopCollage` ends either mode (Cuts no longer leads to Move), `hasPieces` counts only
   a piece with something drawn in it (Move came too early, and pressing it dropped the
   cut), and adding a Collage starts neither mode.
+- **A tap on a card just opened lands where the finger is, on iOS.** `toTop` asked for
+  more than the pane could scroll when the last card is short. Safari drew the list past
+  its end but placed taps as if it had stopped, so a key near the top of the card folded
+  it. `within` (`scroll`) keeps any such scroll inside the pane.
 - Starting on a Collage scrolls only the panel, not the page round it (iOS).
 
 ## 0.8.3 (2026-12-26)
