@@ -220,16 +220,52 @@ export class Cover {
     readonly box: Omit<Cutout, 'url'>,
   ) {}
 
-  /** Whether it covers `p` (a share of the photo), or comes within `slop`
-   *  pixels of it on a photo of size `s`. */
+  /** Whether a finger at `p` (a share of the photo) is on it, or within `slop`
+   *  pixels of it on a photo of size `s`. Its specks do not count. */
   covers(p: Pt, slop: number, s: Size): boolean {
     const D = 0.7;
     const round = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [D, D], [-D, D], [D, -D], [-D, -D]];
     return round.some(([dx, dy]) => {
       const x = Math.floor(((p[0] + (dx * slop) / s.w - this.box.x) / this.box.w) * this.w);
       const y = Math.floor(((p[1] + (dy * slop) / s.h - this.box.y) / this.box.h) * this.h);
-      return x >= 0 && y >= 0 && x < this.w && y < this.h && this.alpha[y * this.w + x] > 60;
+      return x >= 0 && y >= 0 && x < this.w && y < this.h && this.grip[y * this.w + x] > 0;
     });
+  }
+
+  private held: Uint8Array | null = null;
+  /** What a finger can take hold of: all of it but the specks, the parts under
+   *  a twentieth of the largest. A cut by color has them all over the photo,
+   *  where they would take touches meant for something else. */
+  private get grip(): Uint8Array {
+    return (this.held ??= this.withoutSpecks());
+  }
+
+  private withoutSpecks(): Uint8Array {
+    const { w, h, alpha } = this;
+    const out = new Uint8Array(w * h);
+    // 1 is covered and not yet in a part.
+    for (let i = 0; i < out.length; i++) out[i] = alpha[i] > 60 ? 1 : 0;
+    const parts: number[][] = [];
+    for (let start = 0; start < out.length; start++) {
+      if (!out[start]) continue;
+      // Fill it from here, corners touching too; `part` grows as it is walked.
+      const part = [start];
+      out[start] = 0;
+      for (const at of part) {
+        const [x, y] = [at % w, Math.floor(at / w)];
+        for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++)
+          for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+            const next = ny * w + nx;
+            if (!out[next]) continue;
+            out[next] = 0;
+            part.push(next);
+          }
+      }
+      parts.push(part);
+    }
+    const least = parts.reduce((most, p) => Math.max(most, p.length), 0) / 20;
+    for (const part of parts) if (part.length >= least) for (const at of part) out[at] = 1;
+    return out;
   }
 
   private line: string | null = null;

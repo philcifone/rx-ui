@@ -95,6 +95,7 @@
     right: 27px;
     top: 50%;
     translate: 0 -50%;
+    border-radius: var(--radius);
   }
 
   .fold {
@@ -108,6 +109,10 @@
     background: none;
     border: none;
     color: inherit;
+  }
+  /* As the steps' headers: the card is the key, not this row of it. */
+  .fold:hover:not(:disabled) {
+    background: none;
   }
 
   .fold > :global(svg) {

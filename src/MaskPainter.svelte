@@ -198,8 +198,12 @@
     ctx.putImageData(img, box.x, box.y);
   }
 
+  /** Drawing the whole mask took long enough last time to be noticed. */
+  let slow = false;
+  const SLOW_MS = 100;
   function place() {
     if (!paint) return;
+    const began = performance.now();
     const [w, h] = [Math.max(1, Math.round(stage.w * scale)), Math.max(1, Math.round(stage.h * scale))];
     paint.width = w;
     paint.height = h;
@@ -208,6 +212,26 @@
     fresh = null;
     drawnAt = { rect: { ...rect }, stage: { ...stage }, visible: JSON.stringify(visible) };
     show(view.area);
+    slow = performance.now() - began > SLOW_MS;
+  }
+
+  /** Draw once the page has shown that the app is working: a big mask holds it
+   *  up on a phone, and nothing new shows until it is done. Returns how to call
+   *  it off. */
+  function afterPaint(draw: () => void): () => void {
+    const done = untrack(() => host.drawingMask?.());
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const f = requestAnimationFrame(() => {
+      t = setTimeout(() => {
+        untrack(draw);
+        done?.();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(f);
+      clearTimeout(t);
+      done?.();
+    };
   }
 
   const REST_MS = 90;
@@ -218,10 +242,16 @@
     if (at && at.stage.w === s.w && at.stage.h === s.h) {
       if (at.visible === v && at.rect.x === r.x && at.rect.y === r.y && at.rect.w === r.w && at.rect.h === r.h) return;
       // A stroke is not redrawn under the finger.
-      const t = setTimeout(() => untrack(place), REST_MS);
-      return () => clearTimeout(t);
+      let stop: (() => void) | undefined;
+      const t = setTimeout(() => (slow ? (stop = afterPaint(place)) : untrack(place)), REST_MS);
+      return () => {
+        clearTimeout(t);
+        stop?.();
+      };
     }
-    untrack(place);
+    if (at) return untrack(place);
+    // Opening: the screen shows first, and the mask right after.
+    return afterPaint(place);
   });
 
   // The mask changed: only what differs is drawn.

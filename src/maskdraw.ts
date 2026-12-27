@@ -506,8 +506,18 @@ function enlarge(l: Layer, s: number, area: Box): Layer {
 // ---------------------------------------------------------------------------
 // Copies of a piece (the engine's `collage.rs`)
 
-/** Add a copy of an outline to `out`: `draw` draws the outline over a box. */
-function drawCopy(out: Layer, copy: CopyOf, center: Pt, photo: Box, canvas: Box, draw: (b: Box) => Layer): void {
+/** A copy, seen from the pixels it is drawn on: the way back from one of them
+ *  to the original, and the pixels there that could be seen. */
+interface Way {
+  copy: CopyOf;
+  /** x, y there: `m[0] * x + m[1] * y + tx`, `m[2] * x + m[3] * y + ty`. */
+  m: number[];
+  tx: number;
+  ty: number;
+  from: Box;
+}
+
+function wayBack(area: Box, copy: CopyOf, center: Pt, photo: Box, canvas: Box): Way | null {
   const size = { w: photo.w, h: photo.h };
   const back = (x: number, y: number): Pt => {
     const [u, v] = into(copy, center, [x - photo.x, y - photo.y], size);
@@ -525,25 +535,85 @@ function drawCopy(out: Layer, copy: CopyOf, center: Pt, photo: Box, canvas: Box,
     [tx, ty] = [snap(tx, m[0], m[1]), snap(ty, m[2], m[3])];
   }
   const at = (x: number, y: number): Pt => [m[0] * x + m[1] * y + tx, m[2] * x + m[3] * y + ty];
-  const corners = [at(out.x, out.y), at(out.x + out.w, out.y), at(out.x, out.y + out.h), at(out.x + out.w, out.y + out.h)];
-  const [xs, ys] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
-  const [x0, y0] = [Math.min(...xs) - 3, Math.min(...ys) - 3];
-  const from = meet(whole({ x: x0, y: y0, w: Math.max(...xs) + 3 - x0, h: Math.max(...ys) + 3 - y0 }), whole(canvas));
-  if (!from.w || !from.h) return;
-  const c = draw(from);
+  const from = meet(whole(boundsOf(cornersOf(area).map(([x, y]) => at(x, y)), 3)), whole(canvas));
+  return from.w && from.h ? { copy, m, tx, ty, from } : null;
+}
+
+const cornersOf = (b: Box): Pt[] => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
+
+/** The box around some points, and `more` on every side. */
+function boundsOf(pts: Pt[], more: number): Box {
+  const [xs, ys] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+  const [x, y] = [Math.min(...xs) - more, Math.min(...ys) - more];
+  return { x, y, w: Math.max(...xs) + more - x, h: Math.max(...ys) + more - y };
+}
+
+/** Where a layer is not empty. */
+function inked(l: Layer): Box | null {
+  let [x0, y0, x1, y1] = [l.w, l.h, 0, 0];
+  for (let y = 0; y < l.h; y++) {
+    const o = y * l.w;
+    let a = 0;
+    while (a < l.w && !l.v[o + a]) a++;
+    if (a === l.w) continue;
+    let b = l.w;
+    while (!l.v[o + b - 1]) b--;
+    [x0, x1, y0, y1] = [Math.min(x0, a), Math.max(x1, b), Math.min(y0, y), y + 1];
+  }
+  return x1 > x0 ? { x: l.x + x0, y: l.y + y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
+/** Add copies of an outline to `out`: `draw` draws the outline over a box. */
+function drawCopies(out: Layer, copies: CopyOf[], center: Pt, photo: Box, canvas: Box, draw: (b: Box) => Layer): void {
+  const ways = copies.flatMap((c) => wayBack(out, c, center, photo, canvas) ?? []);
+  // They mostly need the same pixels of the outline: drawn once for all,
+  // unless they lie so far apart (zoomed in) that this is more to draw.
+  const all = ways.reduce<Box | null>((b, w) => around(b, w.from), null);
+  const shared = all && all.w * all.h <= ways.reduce((n, w) => n + w.from.w * w.from.h, 0) ? draw(all) : null;
+  const ink = shared && inked(shared);
+  for (const way of ways) {
+    const c = shared ?? draw(way.from);
+    const on = shared ? ink : inked(c);
+    if (on) drawCopy(out, way, c, on);
+  }
+}
+
+/** Add one copy of the outline `c`, which has something in it only `on` there. */
+function drawCopy(out: Layer, { copy, m: [a, b, d, e], tx, ty }: Way, c: Layer, on: Box): void {
+  // Only the pixels it can reach: that box, carried over to the copy.
+  const det = a * e - b * d;
+  const over = (x: number, y: number): Pt => [(e * (x - tx) - b * (y - ty)) / det, (a * (y - ty) - d * (x - tx)) / det];
+  const box = meet(whole(boundsOf(cornersOf(grow(on, 1)).map(([x, y]) => over(x, y)), 1)), out);
   // Smaller than the original, each pixel is the mean of several of its.
   const n = Math.max(1, Math.ceil(1 / (copy.scale ?? 1) - 1e-9));
-  const pixel = (x: number, y: number) => (x < 0 || y < 0 || x >= c.w || y >= c.h ? 0 : c.v[y * c.w + x]);
-  for (let y = 0, k = 0; y < out.h; y++) {
-    for (let x = 0; x < out.w; x++, k++) {
+  const { w, h, v } = c;
+  // This runs for every pixel of every copy: no arrays, no calls.
+  for (let y = box.y; y < box.y + box.h; y++) {
+    let k = (y - out.y) * out.w + box.x - out.x;
+    for (let x = box.x; x < box.x + box.w; x++, k++) {
       let sum = 0;
-      for (let i = 0; i < n * n; i++) {
-        const [px, py] = at(out.x + x + ((i % n) + 0.5) / n, out.y + y + (Math.floor(i / n) + 0.5) / n);
-        const [fx, fy] = [px - 0.5 - c.x, py - 0.5 - c.y];
-        if (!(fx > -1 && fy > -1 && fx < c.w && fy < c.h)) continue;
-        const [qx, qy] = [Math.floor(fx), Math.floor(fy)];
-        const [u, v] = [fx - qx, fy - qy];
-        sum += (pixel(qx, qy) * (1 - u) + pixel(qx + 1, qy) * u) * (1 - v) + (pixel(qx, qy + 1) * (1 - u) + pixel(qx + 1, qy + 1) * u) * v;
+      for (let j = 0; j < n; j++) {
+        const sy = y + (j + 0.5) / n;
+        for (let i = 0; i < n; i++) {
+          const sx = x + (i + 0.5) / n;
+          const fx = a * sx + b * sy + tx - 0.5 - c.x;
+          const fy = d * sx + e * sy + ty - 0.5 - c.y;
+          if (!(fx > -1 && fy > -1 && fx < w && fy < h)) continue;
+          const qx = Math.floor(fx);
+          const qy = Math.floor(fy);
+          const l = qx >= 0;
+          const r = qx + 1 < w;
+          const t = qy >= 0;
+          const u = qy + 1 < h;
+          const o = qy * w + qx;
+          const tl = l && t ? v[o] : 0;
+          const tr = r && t ? v[o + 1] : 0;
+          const bl = l && u ? v[o + w] : 0;
+          const br = r && u ? v[o + w + 1] : 0;
+          const gx = fx - qx;
+          const top = tl + (tr - tl) * gx;
+          sum += top + (bl + (br - bl) * gx - top) * (fy - qy);
+        }
       }
       if (sum) out.v[k] = combine(out.v[k], sum / (n * n), 'add');
     }
@@ -613,7 +683,7 @@ export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads:
       if (!p) break;
       const outline = (b: Box) => drawNamed(p.mask, photo, canvas, b, reads, depth);
       if (op.which === 'original' || op.which === 'both') out.v.set(outline(area).v);
-      if (op.which !== 'original') for (const c of p.copy ?? []) drawCopy(out, c, p.center, photo, canvas, outline);
+      if (op.which !== 'original') drawCopies(out, p.copy ?? [], p.center, photo, canvas, outline);
       break;
     }
   }

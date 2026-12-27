@@ -40,13 +40,21 @@ export function keepStill(el: Element, change: () => void): void {
   if (box) box.scrollTop += el.getBoundingClientRect().top - was;
 }
 
+/** As much of a scroll by `dy` as the pane can do. More must not be asked for:
+ *  Safari on iOS draws a smooth scroll past the end and leaves it there, while
+ *  a tap is still placed as if it had stopped, so it lands on what is above. */
+export function within(box: Pick<Element, 'scrollTop' | 'scrollHeight' | 'clientHeight'>, dy: number): number {
+  const end = Math.max(0, box.scrollHeight - box.clientHeight);
+  return Math.min(end, Math.max(0, box.scrollTop + dy)) - box.scrollTop;
+}
+
 /** Slide the pane until `el` (a card just opened) starts at its top, or as near
  *  as the pane can scroll: at the end of a list a short card is whole on screen
  *  before that. */
 export function toTop(el: Element | null | undefined): void {
   const box = el && paneOf(el);
   if (!box) return;
-  const dy = el.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_GAP;
+  const dy = within(box, el.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_GAP);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (Math.abs(dy) > 1) box.scrollBy({ top: dy, behavior: calm ? 'auto' : 'smooth' });
 }

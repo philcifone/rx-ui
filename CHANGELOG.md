@@ -3,6 +3,41 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.8.4 (2026-12-27)
+
+- **Collage: specks take no touches.** A cut by color has specks all over the photo, and
+  a finger or a pinch near one moved or sized the copy, or pulled out another, instead
+  of panning or zooming. Only parts at least a twentieth of the largest one's size can
+  be taken hold of now. The specks still show and are still copied.
+- **Collage's Cuts and Move change only when pressed.** They used to turn on by
+  themselves, so a press turned off what had just come on. **The app's part:**
+  `stopCollage` ends either mode (Cuts no longer leads to Move), `hasPieces` counts only
+  a piece with something drawn in it (Move came too early, and pressing it dropped the
+  cut), and adding a Collage starts neither mode.
+- Collage's Cuts and Move are icons alone; a hold or the mouse shows their names. The
+  copies' tiles are in the card from the start: one tapped starts Move with it in hand.
+  **The app's part:** `collageCard`, the step `collagePieces` and `pile` are of, which
+  may be one whose card is only open. Its cuts are then loaded as the card opens and
+  kept until it closes, so Cuts and Move start at once. A tile pulses until its
+  picture comes. An app does well to ask for small cuts while cutting: every change
+  makes another, for a tile and an outline.
+- **A tap on a card just opened lands where the finger is, on iOS.** `toTop` asked for
+  more than the pane could scroll when the last card is short. Safari drew the list past
+  its end but placed taps as if it had stopped, so a key near the top of the card folded
+  it. `within` (`scroll`) keeps any such scroll inside the pane.
+- Starting on a Collage scrolls only the panel, not the page round it (iOS).
+- **A mask made of a Collage's copies opens about four times quicker.** Its outline was
+  drawn again for every copy, and every copy looked at the whole screen. The mask screen
+  also opens before the mask is drawn, not after. **The app's part:** `drawingMask`, to
+  show its working line at once meanwhile. The line has to glide by `transform`: by
+  `left` it stands still while the page is held up.
+- **One trash can on the mask screen**, beside Done, and it asks first: it turns into
+  Remove part, Delete mask, or both, for 5 seconds. A listed mask that something uses
+  still cannot be deleted. On a desktop the parts keep theirs, in their list.
+- The Masks card's header no longer turns gray under the mouse, as the steps' do not; its
+  plus is a rounded rectangle there, not a circle.
+- New: `ConfirmKeys.svelte`, a key that asks in place before it acts.
+
 ## 0.8.3 (2026-12-26)
 
 - The Masks card's chevron stays at the end of its row, open or folded. The plus comes
