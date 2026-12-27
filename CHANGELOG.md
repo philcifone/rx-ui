@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.10.0 (2026-12-27)
 
 - **Breaking: every mask is in Masks**, whoever asked for it. A step uses one from there;
   making one from a step's card names it after the step, and duplicates of a step share it.
