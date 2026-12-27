@@ -56,7 +56,8 @@ export interface MaskHost {
    *  whatever way, gives it that name. */
   maskDraft: string | null;
   /** The mask open here as another one, called `maskDraft`, which the step it was
-   *  opened for uses from now on. The others keep the one it was. */
+   *  opened for uses from now on. What was changed since it was opened, or last
+   *  renamed, goes with it: the others keep the one it was. */
   splitMask(): void;
   removeMask(number: number): void;
 

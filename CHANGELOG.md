@@ -16,7 +16,7 @@ before 1.0, a change that breaks an import bumps the middle number.
     title bar and has no heading any more.
 - **The mask screen's header:** the name, a tap to rename it, and under it what the mask is
   on. A new name for a mask on several steps asks: rename it on all, or save a new mask for
-  this step. The trash can is a key, and offers to take the mask off or delete it.
+  this step, which takes the changes made since it was opened and leaves the other as it was. The trash can is a key, and offers to take the mask off or delete it.
 - **A step's card** shows the photo's masks first under Add mask, and its trash can asks.
 - `ConfirmKeys` can wrap the app's own key (`key`), be a bare icon (`flat`), and act at once
   when there is nothing to lose (`sure`).
