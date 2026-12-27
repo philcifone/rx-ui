@@ -34,6 +34,8 @@ before 1.0, a change that breaks an import bumps the middle number.
 - **One trash can on the mask screen**, beside Done, and it asks first: it turns into
   Remove part, Delete mask, or both, for 5 seconds. A listed mask that something uses
   still cannot be deleted. On a desktop the parts keep theirs, in their list.
+- The Masks card's header no longer turns gray under the mouse, as the steps' do not; its
+  plus is a rounded rectangle there, not a circle.
 - New: `ConfirmKeys.svelte`, a key that asks in place before it acts.
 
 ## 0.8.3 (2026-12-26)
