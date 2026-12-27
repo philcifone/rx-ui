@@ -155,7 +155,7 @@
 </script>
 
 {#snippet thumb(p: PieceShown | undefined, turn = '')}
-  <span class="thumb">{#if cutOf(p)}<img src={cutOf(p)?.url} alt="" draggable="false" style:transform={turn} />{/if}</span>
+  <span class={['thumb', { coming: p && !p.cut }]}>{#if cutOf(p)}<img src={cutOf(p)?.url} alt="" draggable="false" style:transform={turn} />{/if}</span>
 {/snippet}
 
 <div class="modes" bind:this={root} role="group" aria-label="Collage">
@@ -319,6 +319,26 @@
     place-items: center;
     width: 34px;
     height: 34px;
+  }
+  /* Its picture is being made. */
+  .coming::before {
+    content: '';
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: currentColor;
+    opacity: 0.12;
+    animation: coming 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes coming {
+    to {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .coming::before {
+      animation: none;
+    }
   }
   .thumb img {
     max-width: 30px;
