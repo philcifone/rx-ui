@@ -749,8 +749,7 @@ select:focus {
    the app's own headings beside it). In a flex row, between the two. */
 .title-line {
   flex: 1;
-  height: 2px;
+  height: 1px;
   margin: 0 6px 0 4px;
-  border-radius: 1px;
   background: var(--accent);
 }
