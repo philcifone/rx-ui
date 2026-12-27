@@ -129,6 +129,23 @@ describe('what a piece covers', () => {
     expect(cover.covers([0.9, 0.5], 12, s)).toBe(false);
   });
 
+  it('is not taken by its specks, but by parts of like size', () => {
+    // A 20 by 20 block, a speck, and a block half its size.
+    const px = new Uint8Array(100 * 40);
+    const fill = (x: number, y: number, w: number, h: number) => {
+      for (let j = y; j < y + h; j++) px.fill(255, j * 100 + x, j * 100 + x + w);
+    };
+    fill(5, 5, 20, 20);
+    fill(50, 10, 2, 2);
+    fill(80, 5, 10, 20);
+    const cut = new Cover(px, 100, 40, { x: 0, y: 0, w: 1, h: 1 });
+    expect(cut.covers([0.15, 0.4], 0, s)).toBe(true);
+    expect(cut.covers([0.51, 0.28], 14, s)).toBe(false);
+    expect(cut.covers([0.85, 0.4], 0, s)).toBe(true);
+    // It is still there to see.
+    expect(cut.outline.match(/M/g)).toHaveLength(3);
+  });
+
   it('has one closed outline round it', () => {
     const d = cover.outline;
     expect(d.match(/M/g)).toHaveLength(1);

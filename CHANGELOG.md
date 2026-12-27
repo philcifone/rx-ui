@@ -3,6 +3,16 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased
+
+- **Collage: specks take no touches.** A cut by color has specks all over the photo, and
+  a finger or a pinch near one moved or sized the copy, or pulled out another, instead
+  of panning or zooming. Only parts at least a twentieth of the largest one's size can
+  be taken hold of now. The specks still show and are still copied.
+- Collage's Cuts key, pressed again before anything is cut, no longer puts the cutting
+  tools away. A new Collage starts in Cuts, so the first press closed them.
+- Starting on a Collage scrolls only the panel, not the page round it (iOS).
+
 ## 0.8.3 (2026-12-26)
 
 - The Masks card's chevron stays at the end of its row, open or folded. The plus comes

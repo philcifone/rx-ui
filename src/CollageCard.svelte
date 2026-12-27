@@ -2,7 +2,8 @@
   // A Collage step's controls, in its card. Two keys whose icons are their
   // lights: Cuts, then Move, which comes beside it once there is something to
   // move. Leaving Cuts (its key again, or Done) turns Move on; leaving Move
-  // turns both off, and the photo is a photo again.
+  // turns both off, and the photo is a photo again. A new Collage starts in
+  // Cuts, whose key does nothing more until something is cut.
   //
   // Cuts: a tile for each piece, and a key for another. Under them, the mask's
   // parts and settings of the piece in hand, or, for another (and while there
@@ -26,6 +27,7 @@
   import type { MaskHost } from './maskhost';
   import MaskAdd from './MaskAdd.svelte';
   import MaskScreen from './MaskScreen.svelte';
+  import { toTop } from './scroll';
 
   interface Props {
     host: CollageHost & MaskHost;
@@ -41,13 +43,19 @@
     { mode: 'cut', name: 'Cuts', Icon: Scissors },
     { mode: 'move', name: 'Move', Icon: Move },
   ];
-  const press = (m: CollageMode) => (mode === m ? host.stopCollage() : host.startCollage(id, m));
+  /** Whether anything is cut yet, or on its way: with nothing to move, leaving
+   *  Cuts by its key would only put its tools away. */
+  const uncut = $derived(host.collagePieces.every((p) => p.cut === 'empty'));
+  function press(m: CollageMode) {
+    if (mode !== m) host.startCollage(id, m);
+    else if (m !== 'cut' || !uncut) host.stopCollage();
+  }
 
   /** Starting brings the card to the top of the panel: it needs the room. */
   let root = $state<HTMLElement>();
   const works = $derived(mode !== null);
   $effect(() => {
-    if (works) root?.closest('article')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (works) toTop(root?.closest('article'));
   });
 
   /** The tools for another piece are open, in place of the one in hand's. */
