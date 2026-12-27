@@ -28,11 +28,11 @@ export interface CollageHost {
   readonly collagePieces: PieceShown[];
   /** Their copies in the order they lie, the last on top. */
   readonly pile: Placed[];
-  /** Whether step `id` has any piece yet. */
+  /** Whether step `id` has a piece with anything drawn in it: one to move. */
   hasPieces(id: string): boolean;
 
   startCollage(id: string, mode: CollageMode): void;
-  /** Done with the mode: cutting leads on to moving, if there is a piece. */
+  /** Done with the mode, whichever it is: neither is on then. */
   stopCollage(): void;
 
   /** Cutting: the piece whose mask is being drawn, by its place in `collagePieces`. */

@@ -1,9 +1,8 @@
 <script lang="ts">
   // A Collage step's controls, in its card. Two keys whose icons are their
   // lights: Cuts, then Move, which comes beside it once there is something to
-  // move. Leaving Cuts (its key again, or Done) turns Move on; leaving Move
-  // turns both off, and the photo is a photo again. A new Collage starts in
-  // Cuts, whose key does nothing more until something is cut.
+  // move. One or neither is on, and only a press changes that: a key turns its
+  // own on, and pressed again (or Done) off. Neither leads to the other.
   //
   // Cuts: a tile for each piece, and a key for another. Under them, the mask's
   // parts and settings of the piece in hand, or, for another (and while there
@@ -43,13 +42,7 @@
     { mode: 'cut', name: 'Cuts', Icon: Scissors },
     { mode: 'move', name: 'Move', Icon: Move },
   ];
-  /** Whether anything is cut yet, or on its way: with nothing to move, leaving
-   *  Cuts by its key would only put its tools away. */
-  const uncut = $derived(host.collagePieces.every((p) => p.cut === 'empty'));
-  function press(m: CollageMode) {
-    if (mode !== m) host.startCollage(id, m);
-    else if (m !== 'cut' || !uncut) host.stopCollage();
-  }
+  const press = (m: CollageMode) => (mode === m ? host.stopCollage() : host.startCollage(id, m));
 
   /** Starting brings the card to the top of the panel: it needs the room. */
   let root = $state<HTMLElement>();
