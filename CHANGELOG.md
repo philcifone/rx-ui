@@ -17,6 +17,10 @@ before 1.0, a change that breaks an import bumps the middle number.
   not carried over. **The app's part:** its Settings switch, whose words should say it is
   for fine work, not only brushes. The crop screen reads it from the host's `tool`, if
   there is one.
+- **The list's heading is bigger** (20 px), with a line from it to the keys (`.title-line`
+  in `depth.css`, for an app's own headings too).
+- New: `StairsMark.svelte` and `EaselMark.svelte`, and `ListBar`'s `Icon`, a mark before the
+  heading. **The app's part:** pass `StairsMark` for Steps.
 
 ## 0.8.5 (2026-12-27)
 

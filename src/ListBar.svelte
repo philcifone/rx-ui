@@ -28,6 +28,8 @@
   interface Props {
     /** "Steps", and what one is called. */
     name: string;
+    /** Its mark, before the name. */
+    Icon?: Component<{ size?: number; strokeWidth?: number }>;
     words: Noun;
     /** There is something in the list. */
     any: boolean;
@@ -41,7 +43,7 @@
     onedit: () => void;
     onunsmush: () => void;
   }
-  let { name, words, any, editing, selected = 0, folded, smush, onfold, onedit, onunsmush }: Props = $props();
+  let { name, Icon, words, any, editing, selected = 0, folded, smush, onfold, onedit, onunsmush }: Props = $props();
 
   let opened = $state(false);
   const open = $derived(opened && !!smush && !editing);
@@ -73,6 +75,7 @@
 
 <div class="list-bar">
   <div class="line">
+    {#if Icon}<span class="mark"><Icon size={20} strokeWidth={1.75} /></span>{/if}
     {#if smush && !editing}
       <button class="name" onclick={() => (opened = !opened)} aria-expanded={open} title="{count(smush.count, words)} smushed into the picture: {open ? 'hide' : 'show'} them">
         {@render title()}
@@ -84,6 +87,7 @@
         {#if smush}{@render smushed()}{/if}
       </div>
     {/if}
+    <span class="title-line"></span>
     <div class="keys" role="group" aria-label="The list of {words.many}">
       <button
         class={['raised glow', { lit: folded }]}
@@ -149,8 +153,15 @@
     min-height: 36px;
   }
 
+  .mark {
+    flex: none;
+    display: grid;
+    color: var(--accent);
+  }
+
+  /* As wide as its words: the line runs from them to the keys. */
   .name {
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -181,11 +192,11 @@
     inset: -10px 0 -10px -14px;
   }
 
-  /* In the font of the cards' names, and as big. */
+  /* In the font of the cards' names, a size up: it heads them. */
   h2 {
     max-width: 100%;
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1.25rem;
     font-weight: 400;
     line-height: 1.2;
     white-space: nowrap;

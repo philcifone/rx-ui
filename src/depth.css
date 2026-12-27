@@ -744,3 +744,13 @@ select:focus {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   pointer-events: none;
 }
+
+/* The line from a heading to the keys at the end of its row (ListBar's, and
+   the app's own headings beside it). In a flex row, between the two. */
+.title-line {
+  flex: 1;
+  height: 2px;
+  margin: 0 6px 0 4px;
+  border-radius: 1px;
+  background: var(--accent);
+}
