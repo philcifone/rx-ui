@@ -44,4 +44,6 @@ export interface CropHost {
   resetCrop(): void;
   applyCrop(): void;
   cancelCrop(): void;
+  /** Something was changed here, which Cancel would lose: it asks first. */
+  readonly cropDirty?: boolean;
 }

@@ -13,7 +13,7 @@
 //   letting go then groups them.
 // - The list can open under a finger already down: `liftInto`, on a card's
 //   header, is held, turns the edited list on, and the row is in the hand.
-// - Escape, or a touch the system takes away, puts everything back.
+// - Escape, a touch the system takes away, or leaving the app puts everything back.
 //
 // The list is an element with a `[data-drag="step:ID"]` for each loose step, a
 // `[data-drag="group:ID"]` for each group with a `.ghead` in it, and in that
@@ -24,6 +24,7 @@ import { flushSync } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { append, arrange, next, under, type Block, type Held, type Ordered, type Place, type Span } from './dragorder';
 import { EdgeScroll } from './edgescroll';
+import { ifLost } from './letgo';
 
 export type { Held } from './dragorder';
 
@@ -92,8 +93,10 @@ export function liftInto(held: Held, begin: () => void, ignore?: string): Attach
   return (node) => {
     let at: Carried | null = null;
     let timer = 0;
+    let heard = () => {};
     const stop = () => {
       clearTimeout(timer);
+      heard();
       at = null;
       node.classList.remove('pressing');
     };
@@ -103,6 +106,7 @@ export function liftInto(held: Held, begin: () => void, ignore?: string): Attach
       stop();
       at = { id: e.pointerId, held, from, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', into: e.clientY - node.getBoundingClientRect().top };
       node.classList.add('pressing');
+      heard = ifLost(stop);
       timer = window.setTimeout(() => {
         const c = at!;
         stop();
@@ -157,6 +161,7 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       raf: number;
     } | null = null;
     let landing: (() => void) | null = null;
+    let heard = () => {};
     const edge = new EdgeScroll();
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const same = (a: Held | null | undefined, b: Held | null | undefined) => a?.id === b?.id && a?.kind === b?.kind;
@@ -225,6 +230,7 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', lost);
+      heard = ifLost(back);
       if (touch) {
         // On what was touched, not the list: a row that goes into a group is
         // made again there, and a touch keeps to the element it began on, also
@@ -283,6 +289,7 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', lost);
+      heard();
       press.from.removeEventListener('touchmove', finger);
       press.from.removeEventListener('touchend', fingerUp);
       press.from.removeEventListener('touchcancel', back);

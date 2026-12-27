@@ -167,9 +167,14 @@
   /** A box on the stage, in shares of the photo. */
   const inShares = (b: Box): Box => ({ x: (b.x - rect.x) / rect.w, y: (b.y - rect.y) / rect.h, w: b.w / rect.w, h: b.h / rect.h });
   const lists = $derived($state.snapshot(host.maskLists) as MaskHost['maskLists']);
+  /** The photo itself, or the picture as it reaches the step: on no step yet, a
+   *  mask is shown as on a first one, which gets the photo. */
+  const pictureOf = (original: boolean) => (original ? null : host.maskPictures.step) ?? host.maskPictures.original;
+  /** A piece is being cut out: that is always from the photo itself. */
+  const cutting = $derived(!!host.maskTarget?.number && !host.maskTarget.listed);
   const view = new MaskView(() => ({
     lists,
-    picture: (original) => host.maskPictures[original ? 'original' : 'step'],
+    picture: pictureOf,
     pictureOn: inShares(canvas),
     edges: (op) => host.maskEdges?.get(shapeKey(op)) ?? null,
     edgesOn: inShares(visible),
@@ -680,7 +685,7 @@
   /** The color of the photo under `p`, as the part `op` reads it. */
   function colorUnder(op: ColorOp, p: Pt): { rgb: [number, number, number]; at: [number, number] } | null {
     const q = clampTo(p);
-    const from = host.maskPictures[op.original || host.maskTarget?.number ? 'original' : 'step'];
+    const from = pictureOf(!!op.original || cutting);
     const [x, y] = [(q[0] + rect.x - canvas.x) / canvas.w, (q[1] + rect.y - canvas.y) / canvas.h];
     if (!from || x < 0 || y < 0 || x > 1 || y > 1) return null;
     return { rgb: from.colorAt(x, y), at: [roundCoord(q[0] / rect.w), roundCoord(q[1] / rect.h)] };

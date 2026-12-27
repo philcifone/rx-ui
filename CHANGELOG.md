@@ -3,6 +3,34 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.10.0 (2026-12-27)
+
+- **Breaking: every mask is in Masks**, whoever asked for it. A step uses one from there;
+  making one from a step's card names it after the step, and duplicates of a step share it.
+  A step's own mask from an older setlist joins the list as it is opened. **The app's part** (`maskhost.ts` says each):
+  - `addComponent` and `pasteMaskOps` on a step make a listed mask and open that;
+  - new: `maskListOpen`, `takeOffMask`, `maskDraft`, `splitMask`, and `on` and `from` in
+    `maskTarget`; `quickMask` is now `unlinkMask`; `saveMask` is gone from the host;
+  - a mask key of its own that shows and hides `MaskList`, which goes above the steps'
+    title bar and has no heading any more.
+- **The mask screen's header:** the name, a tap to rename it, and under it what the mask is
+  on. A new name for a mask on several steps asks: rename it on all, or save a new mask for
+  this step, which takes the changes made since it was opened and leaves the other as it was. The trash can is a key, and offers to take the mask off or delete it.
+- **Breaking: color and brightness parts in Masks read what they say,** the original photo or
+  the picture at the step, with their switch there too. Only a Collage's cut always reads the
+  original. **The app's part:** `glitchrx-core` 0.13.0; `maskPictures.step` for a listed mask
+  (`maskhost.ts` says of which step); and for lists the app saves itself, `savedLists` as it
+  reads them and `lists_version: LISTS` as it writes, so older ones still read the original.
+- **A name being typed stays clear of the iPhone's keyboard.** New: `keyboard`. **The app's
+  part:** `clearOfKeyboard()` as it starts, for every field it has.
+- **A step's card** shows the photo's masks first under Add mask, and its trash can asks.
+- `ConfirmKeys` can wrap the app's own key (`key`), be a bare icon (`flat`), and act at once
+  when there is nothing to lose (`sure`).
+- **The crop screen's Cancel asks** when something changed. **The app's part:** `cropDirty`.
+- `lists`: new `usersOf` and `usedOnce`; `quickMask` is now `unlinkMask`.
+- Fixed: leaving the app in the middle of a drag left the row, or the smush line, stuck on
+  the screen. It goes back to where it was; a touch the system takes no longer smushes.
+
 ## 0.9.0 (2026-12-27)
 
 - New: `Magnifier.svelte`, a round lens that shows what a finger covers. It draws the

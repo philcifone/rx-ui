@@ -1,5 +1,6 @@
 <script lang="ts">
-  // A mask in small: the photo where it covers, gray where it does not.
+  // A mask in small: the photo where it covers, gray where it does not. All of
+  // it is read from the photo itself: which step's picture would it be here?
   import type { MaskOp } from './mask';
   import { drawMask } from './maskdraw';
   import type { MaskHost } from './maskhost';

@@ -16,9 +16,11 @@ export interface MaskHost {
    * in the setlist's list (lists.ts), as a Collage piece's is: the app gives
    * that an id of its own, says its number there, and removing a piece's last
    * part removes the piece. `listed`: it was opened from the list, not as a
-   * piece's; it may be left without parts, and then shows nowhere.
+   * piece's; it may be left without parts, and then shows nowhere. `on`: what
+   * the steps and groups that show it are called. `from`: the one it was opened
+   * for, if it was opened from a card.
    */
-  readonly maskTarget: { mask?: Mask; name: string; number?: number; listed?: boolean } | null;
+  readonly maskTarget: { mask?: Mask; name: string; number?: number; listed?: boolean; on?: string[]; from?: { id: string; name: string } } | null;
   /** The setlist's named masks and its pieces, which parts may use. */
   readonly maskLists: Lists;
   /** The part being edited, and every part selected (that one included). */
@@ -30,18 +32,33 @@ export interface MaskHost {
   stopMasking(): void;
 
   /**
-   * The list of masks (Masks). `maskUsers`: the steps and groups that may use
-   * one, those switched off or smushed too. Saving puts a step's own mask in the
-   * list, and the step then uses it there; a quick mask is the step's own again
-   * (lists.ts does both). Editing one opens it on the stage; Done goes back to
-   * the mask it was opened from, if any. One in use is never removed.
+   * The list of masks (Masks), which every mask made goes into, whoever asked
+   * for it: a step has one part, that uses it there. The app sees to it: adding
+   * to a step or pasting (`addComponent`, `pasteMaskOps`) makes a mask in the list
+   * and opens that, and a step's own mask, from an older setlist, joins the list
+   * as it is opened (lists.ts's `saveMask`).
+   *
+   * `maskUsers`: the steps and groups that may use one, those switched off or
+   * smushed too. `unlinkMask` puts the parts of a mask in place of the part that
+   * uses it. Editing one opens it on the stage; Done goes back to the mask it was
+   * opened from, if any. One in use is never removed.
    */
   readonly maskUsers: readonly Naming[];
-  saveMask(id: string): void;
-  quickMask(id: string, index: number): void;
+  /** Masks is on show. The key for it is the app's, with its Canvas keys. */
+  readonly maskListOpen: boolean;
+  unlinkMask(id: string, index: number): void;
+  /** Take the mask off a step or a group; `forGood`, out of the list as well. */
+  takeOffMask(id: string, forGood?: boolean): void;
   editMask(number: number): void;
   newMask(start: Start): void;
   renameMask(number: number, name: string): void;
+  /** The name being typed for the mask open here, or null. Leaving the mask, by
+   *  whatever way, gives it that name. */
+  maskDraft: string | null;
+  /** The mask open here as another one, called `maskDraft`, which the step it was
+   *  opened for uses from now on. What was changed since it was opened, or last
+   *  renamed, goes with it: the others keep the one it was. */
+  splitMask(): void;
   removeMask(number: number): void;
 
   /** Changes; `commit` false while a finger is still down. */
@@ -85,8 +102,10 @@ export interface MaskHost {
    * made after the steps), a thousand pixels or so on the longer side: the
    * original, before any step, and the one that reaches this step. Null until
    * it is there. A color or brightness part needs one of them, and says which
-   * (`original`); in a named mask it is always the original (`partsIn` in
-   * lists.ts finds those, however deep).
+   * (`original`); in a piece's outline it is always the original (`partsIn` in
+   * lists.ts finds them all, however deep). For a listed mask, this step is the
+   * one it was opened from, or the first that uses it; with none, `step` is null
+   * and the original stands in.
    */
   readonly maskPictures: { readonly original: Picture | null; readonly step: Picture | null };
   /** Where these lie on the photo, in shares of it, if a crop is made before

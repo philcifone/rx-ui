@@ -13,15 +13,16 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/EditBar.svelte` | The bar at the foot of the list being edited: select all, Group, Smush and its menu, Done, duplicate, remove. |
 | `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, how it blends as one, and Ungroup. |
 | `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the Done key, a green check on a gray key. |
-| `rx-ui/ConfirmKeys.svelte` | A key that asks first, in place: a tap turns it into what it would do, for a few seconds. |
+| `rx-ui/ConfirmKeys.svelte` | A key that asks first, in place: a tap turns it into what it would do, for a few seconds. The app's own key can be the one that asks. |
 | `rx-ui/Handle.svelte`, `rx-ui/pane` | The grabber on a phone's bottom pane: drag or tap it between pulled up, resting and down; and the rules for where it settles. |
 | `rx-ui/MaskScreen.svelte`, `rx-ui/MaskPainter.svelte`, `rx-ui/MaskSection.svelte` | Masks: the screen a mask is worked on, the tools on the photo, and a card's section with its opacity and list of parts. All three take the app's store as `host` (`rx-ui/maskhost` says what it must have). |
-| `rx-ui/MaskList.svelte` | Masks: the setlist's named masks, a card over the steps. Takes the same `host`. |
+| `rx-ui/MaskList.svelte` | Masks: every mask the photo has, a card over the steps that the app's mask key shows and hides. Takes the same `host`. |
 | `rx-ui/mask`, `rx-ui/shapes` | A mask's types, its list's rules, and the geometry of its handles. |
 | `rx-ui/maskdraw`, `rx-ui/maskview` | A mask drawn in the browser with the engine's own math, and kept part by part so a stroke redraws only what it touches. |
 | `rx-ui/SliderRow.svelte`, `rx-ui/InfoKey.svelte`, `rx-ui/RangeInput.svelte` | A setting on one line: its name, slider and value, with its explanation behind a tiny (i). The slider alone. |
 | `rx-ui/ListBar.svelte` | The list's title bar: its name, the keys that fold and edit it, and what is smushed. |
 | `rx-ui/dragrows`, `rx-ui/dragorder` | Dragging the edited list's rows: to another place, onto a step to group the two, into a group and out of it; and the rules for where a row goes. |
+| `rx-ui/keyboard` | Keeps the field being typed in clear of a phone's keyboard, and of iOS's own keys above it: `clearOfKeyboard()` once, as the app starts. |
 | `rx-ui/SmushLine.svelte` | The smush line: dragged down past steps to press them into one picture, up to bring them back. |
 | `rx-ui/CropScreen.svelte` | The crop screen: crop, quarter turns, straighten, perspective and guided lines. |
 | `rx-ui/Magnifier.svelte` | A round lens for fine work with a finger, kept in a corner; for a pipette, each pixel a square and its color round the rim. |

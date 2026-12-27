@@ -28,6 +28,7 @@
   import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
   import GripHorizontal from '@lucide/svelte/icons/grip-horizontal';
   import { EdgeScroll, showing } from './edgescroll';
+  import { ifLost } from './letgo';
   import { count, type Noun } from './words';
 
   /** What it needs of the app: both apps' stores are one as they are. */
@@ -77,6 +78,7 @@
   let passed = $state(0);
   let menu = $state(false);
   let raf = 0;
+  let heard = () => {};
 
   /**
    * Fold the list to its headers, or open it again. By a class that hides the
@@ -140,6 +142,7 @@
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', lost);
+    heard = ifLost(cancel);
     arm();
   }
 
@@ -174,12 +177,16 @@
       if (drag?.live && drag.touch) finish();
     };
     node.addEventListener('touchmove', moved, { passive: false });
+    // The system took the touch: nobody let go there, so nothing is smushed.
+    const taken = () => {
+      if (drag?.touch) cancel();
+    };
     node.addEventListener('touchend', ended);
-    node.addEventListener('touchcancel', ended);
+    node.addEventListener('touchcancel', taken);
     return () => {
       node.removeEventListener('touchmove', moved);
       node.removeEventListener('touchend', ended);
-      node.removeEventListener('touchcancel', ended);
+      node.removeEventListener('touchcancel', taken);
       // Gone under the finger (another photo, say): nothing will say it let go.
       if (drag) cancel();
     };
@@ -270,6 +277,7 @@
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', release);
     window.removeEventListener('pointercancel', lost);
+    heard();
     const was = drag;
     drag = null;
     offset = 0;

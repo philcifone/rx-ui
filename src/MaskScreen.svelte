@@ -1,9 +1,13 @@
 <script lang="ts">
   // The mask screen: working on a mask takes the steps' place in the panel,
   // so a whole part's settings fit beside (or, on a phone, under) the photo.
-  // The header stays put: what is being masked, the
-  // apple that shows or hides the mask, the arrow beside it for the other
-  // views and the colors, and Done.
+  // The header stays put: the mask's name (a tap renames it), the apple that
+  // shows or hides the mask, the arrow beside it for the other views and the
+  // colors, the trash can and Done. Under it, what the mask is on.
+  //
+  // A new name for a mask that several steps use is a question when it was opened
+  // from one of them: for all, or for a new mask that only this one uses? Both are
+  // keys under the name. The first has Done's check, and Done and Enter answer it.
   //
   // Phone (`sheet`): the parts in a strip, then the chosen one in two tabs,
   // its own settings and its Edge; whether it paints in or out is under the
@@ -27,7 +31,6 @@
   import Paintbrush from '@lucide/svelte/icons/paintbrush';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
-  import Share from '@lucide/svelte/icons/share';
   import Scissors from '@lucide/svelte/icons/scissors';
   import Spline from '@lucide/svelte/icons/spline';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -47,7 +50,6 @@
     TINTS,
     brushScale,
     inUse,
-    drawn,
     featherScale,
     growScale,
     kindOf,
@@ -66,7 +68,7 @@
     type Press,
     type Tint,
   } from './mask';
-  import { listedAs, useOf } from './lists';
+  import { useOf, usedOnce } from './lists';
   import AddMaskKey from './AddMaskKey.svelte';
   import MaskAdd from './MaskAdd.svelte';
   import { MAX_COLORS, grayness } from './maskcolor';
@@ -79,6 +81,7 @@
   import Slashed from './Slashed.svelte';
   import { SLIDER_STEPS } from './slider';
   import { STEPS, count, type Noun } from './words';
+  import XMark from './XMark.svelte';
 
   interface Props {
     host: MaskHost;
@@ -132,13 +135,40 @@
   /** The listed mask open here, or the one the part in hand uses. */
   const number = $derived(host.maskTarget?.listed ? (host.maskTarget.number ?? 0) : op?.shape === 'mask' ? op.mask : 0);
   const use = $derived(number ? useOf(number, [...host.maskUsers], host.maskLists) : null);
-  const savable = $derived(!host.maskTarget?.number && ops.some(drawn) && !listedAs(mask));
+
+  // Its name, and what it is on.
+  const title = $derived(host.maskTarget?.name ?? '');
+  const from = $derived(host.maskTarget?.from);
+  const on = $derived(host.maskTarget?.on ?? []);
+  const draft = $derived(host.maskDraft?.trim() ?? '');
+  /** The name typed is a new one, and it matters for whom. */
+  const forWhom = $derived(!!from && on.length > 1 && !!draft && draft !== title);
+  const where = $derived.by(() => {
+    if (!ops.length && use?.any) return 'Empty: what uses it shows nowhere.';
+    if (!on.length) return use?.any ? 'Used in another mask, or a cut' : `Not on any ${words.one} yet`;
+    if (on.length === 1) return `On ${on[0]}`;
+    return on.length === 2 ? `On ${on[0]} and ${on[1]}: a change shows in both` : `On ${count(on.length, words)}: a change shows in all`;
+  });
+  /** Done with the name: all that use the mask get to see it. */
+  function rename() {
+    const name = host.maskDraft;
+    host.maskDraft = null;
+    if (name !== null) host.renameMask(number, name);
+  }
+  /** Typing starts with the whole name selected, to type over. */
+  const typing = (field: HTMLInputElement) => {
+    field.focus();
+    field.select();
+  };
 
   /** What the header's trash can takes out: the parts in hand, or all of it. On
    *  a desktop each part has its own in the list. One that steps use stays. */
   const removals = $derived.by(() => {
     const chosen = $state.snapshot(host.selected);
     const [listed, any] = [!!host.maskTarget?.listed, !!use?.any];
+    const off = { name: 'Take off', Icon: XMark, title: `${from?.name} shows everywhere again; the mask stays in Masks`, act: () => host.takeOffMask(from!.id) };
+    // The one it is on, and nothing else, may let it go for good.
+    const gone = !!from && usedOnce(number, [...host.maskUsers], host.maskLists);
     const parts = {
       name: several ? `Remove ${chosen.length} parts` : 'Remove part',
       title: 'Take it out of the mask',
@@ -146,10 +176,11 @@
     };
     const whole = {
       name: 'Delete mask',
-      title: listed ? 'Take the whole mask out of Masks' : 'Delete the whole mask',
-      act: () => (listed ? host.removeMask(number) : host.removeMaskOps(id, ops.map((_, i) => i))),
+      title: 'Delete the whole mask for good',
+      act: () => (from ? host.takeOffMask(from.id, true) : listed ? host.removeMask(number) : host.removeMaskOps(id, ops.map((_, i) => i))),
     };
-    const some = sheet && chosen.length > 0 && !adding && (chosen.length < ops.length || (listed && any));
+    const some = sheet && chosen.length > 0 && !adding && (chosen.length < ops.length || (listed && any && !from));
+    if (listed && from) return some ? [parts, off] : [off, ...(gone ? [whole] : [])];
     return [...(some ? [parts] : []), ...((listed ? !any : sheet && ops.length) ? [whole] : [])];
   });
   let asking = $state(false);
@@ -237,8 +268,8 @@
 {/snippet}
 
 {#snippet original(p: Extract<MaskOp, { shape: 'color' | 'brightness' }>, i: number)}
-  <!-- A named mask always reads the original: every step sees the same. -->
-  {#if !host.maskTarget?.number}
+  <!-- A piece is always cut from the original. -->
+  {#if !host.maskTarget?.number || host.maskTarget.listed}
     <label class="row">
       <span class="grow small">Read the original photo</span>
       <input
@@ -342,12 +373,12 @@
   {:else if p.shape === 'mask'}
     <div class="row tight">
       <span class="note dim grow">
-        {(use?.steps ?? 0) > 1 ? `Used by ${count(use?.steps ?? 0, words)}: a change shows in all of them.` : 'From Masks: only this one uses it.'}
+        {(use?.steps ?? 0) > 1 ? `On ${count(use?.steps ?? 0, words)}: a change shows in all of them.` : 'One of the masks in Masks.'}
       </span>
       <button class="icon" onclick={() => host.editMask(p.mask)} title="Change it, wherever it is used" aria-label="Change this mask, wherever it is used" {@attach tip}>
         <Pencil size={17} strokeWidth={1.75} />
       </button>
-      <button class="icon" onclick={() => host.quickMask(id, i)} title="Make it a quick mask, for this one only" aria-label="Make it a quick mask, for this one only" {@attach tip}>
+      <button class="icon" onclick={() => host.unlinkMask(id, i)} title="Cut the link: changes to {name} no longer show here" aria-label="Cut the link to {name}" {@attach tip}>
         <Unlink size={17} strokeWidth={1.75} />
       </button>
     </div>
@@ -501,14 +532,35 @@
 <div class={['screen', { sheet, inline }]} role="group" aria-label="Mask">
   {#if !inline}
   <div class="head lip">
-    <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
+    {#if host.maskDraft !== null}
+      <input
+        class="title"
+        type="text"
+        aria-label="Name"
+        maxlength="60"
+        data-room={from && on.length > 1 ? 88 : undefined}
+        value={host.maskDraft}
+        oninput={(e) => (host.maskDraft = e.currentTarget.value)}
+        onblur={() => !forWhom && rename()}
+        onkeydown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') rename();
+          else if (e.key === 'Escape') host.maskDraft = null;
+        }}
+        {@attach typing}
+      />
+    {:else if host.maskTarget?.listed}
+      <h3 class="title">
+        <button class="rename serif" onclick={() => (host.maskDraft = title)} title="Rename">
+          <span>{title}</span>
+          <Pencil size={15} strokeWidth={1.75} />
+        </button>
+      </h3>
+    {:else}
+      <h3 class="title serif"><span class="dim">Mask:</span> {title}</h3>
+    {/if}
     <!-- While it asks, the question has the row. -->
     {#if !asking}
-      {#if savable}
-        <button class="icon" onclick={() => host.saveMask(id)} title="Add it to Masks, for other {words.many} to use" aria-label="Add this mask to Masks" {@attach tip}>
-          <Share size={18} strokeWidth={1.75} />
-        </button>
-      {/if}
       <button
         class="icon"
         onclick={() => host.setTool({ show: !tool.show })}
@@ -531,8 +583,23 @@
     {#if sheet || host.maskTarget?.listed}
       <ConfirmKeys bind:asking title={removals.length ? 'Remove' : 'In use: it can be removed once nothing uses it'} Icon={Trash2} choices={removals} />
     {/if}
+    <span class="apart"></span>
     <DoneKey title="Done with the mask (Enter)" onclick={() => host.stopMasking()} />
   </div>
+  {#if host.maskTarget?.listed}
+    <div class="where dim">
+      {#if forWhom && from}
+        <button class="raised glow lit" onclick={rename}>
+          <Check size={17} strokeWidth={1.75} />
+          <span>{on.length === 2 ? 'Rename on both' : `Rename on all ${on.length}`}</span>
+        </button>
+        <button class="raised glow lit" onclick={() => host.splitMask()}>
+          <Unlink size={17} strokeWidth={1.75} />
+          <span>Save as new mask for {from.name}</span>
+        </button>
+      {:else}<span>{where}</span>{/if}
+    </div>
+  {/if}
   {/if}
 
   <div class={['settings', { 'scroll-well': !inline }]}>
@@ -556,31 +623,6 @@
             ></button>
           {/each}
         </div>
-      </div>
-    {/if}
-
-    {#if host.maskTarget?.listed && use}
-      <div class="card">
-        <div class="row tight">
-          <input
-            class="name grow"
-            type="text"
-            aria-label="Name"
-            maxlength="60"
-            value={host.maskTarget.name}
-            onchange={(e) => {
-              host.renameMask(number, e.currentTarget.value);
-              e.currentTarget.value = host.maskTarget?.name ?? '';
-            }}
-            onkeydown={(e) => {
-              e.stopPropagation();
-              if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
-            }}
-          />
-          <span class="note dim">{usedBy(use, words)}</span>
-        </div>
-        {#if use.steps > 1}<p class="note dim">A change shows in all {count(use.steps, words)}.</p>{/if}
-        {#if !ops.length && use.any}<p class="note dim">Empty: what uses it shows nowhere.</p>{/if}
       </div>
     {/if}
 
@@ -726,6 +768,71 @@
     white-space: nowrap;
   }
 
+  /* Two keys side by side need more than two icons do. */
+  .apart {
+    width: 6px;
+  }
+
+  input.title {
+    min-height: 34px;
+    margin-right: 6px;
+    font-family: var(--font-head);
+  }
+
+  .rename {
+    max-width: 100%;
+    gap: 7px;
+    padding: 4px 0;
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .rename span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rename :global(svg) {
+    flex: none;
+    color: var(--accent);
+  }
+
+  .where {
+    flex: none;
+    position: relative;
+    z-index: 1; /* the name's ring lies over it */
+    margin-top: -2px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px var(--pad) 8px calc(var(--pad) + 4px);
+    --under: var(--pane, var(--bg));
+    background: var(--under);
+    font-size: 0.85rem;
+    line-height: 1.3;
+  }
+
+  .where button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 4px 11px;
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--fg);
+  }
+
+  .where button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* The arrow belongs to the apple. */
   .arrow {
     margin: 0 6px 0 -6px;
@@ -833,9 +940,6 @@
     font-size: 0.9rem;
   }
 
-  .name {
-    min-height: 34px;
-  }
 
   .segmented button {
     gap: 6px;
