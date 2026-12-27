@@ -1,8 +1,10 @@
 <script lang="ts">
-  // A Collage step's controls, in its card. Two keys whose icons are their
-  // lights: Cuts, then Move, which comes beside it once there is something to
+  // A Collage step's controls, in its card. Two icon keys, each its own light
+  // (a hold or the mouse shows the name): Cuts, then Move, which comes beside it once there is something to
   // move. One or neither is on, and only a press changes that: a key turns its
-  // own on, and pressed again (or Done) off. Neither leads to the other.
+  // own on, and pressed again (or Done) off. Neither leads to the other. With
+  // neither on, the copies' tiles are there already; one tapped starts Move
+  // with it in hand.
   //
   // Cuts: a tile for each piece, and a key for another. Under them, the mask's
   // parts and settings of the piece in hand, or, for another (and while there
@@ -65,7 +67,11 @@
     host.pickPiece(i);
   }
 
-  const pile = $derived(mode === 'move' ? host.pile : []);
+  const pile = $derived(mode !== 'cut' && host.collageCard === id ? host.pile : []);
+  function take(i: number) {
+    if (mode !== 'move') host.startCollage(id, 'move');
+    host.activeCopy = i;
+  }
   const cutOf = (p: PieceShown | undefined) => (p?.cut && p.cut !== 'empty' ? p.cut : null);
 
   // -- Putting the tiles in another order ----------------------------------------
@@ -94,8 +100,8 @@
   }
 
   function down(e: PointerEvent, i: number) {
-    if (e.button !== 0 || !e.isPrimary) return;
     dragged = false;
+    if (mode !== 'move' || e.button !== 0 || !e.isPrimary) return;
     const node = e.currentTarget as HTMLElement;
     finger = { id: e.pointerId, i, x: e.clientX, y: e.clientY, timer: window.setTimeout(() => pickUp(node), HOLD_MS) };
   }
@@ -155,9 +161,8 @@
 <div class="modes" bind:this={root} role="group" aria-label="Collage">
   {#each KEYS as { mode: m, name, Icon } (m)}
     {#if m === 'cut' || some}
-      <button class={['raised glow', { lit: mode === m }]} aria-pressed={mode === m} {disabled} onclick={() => press(m)}>
+      <button class={['raised glow', { lit: mode === m }]} aria-pressed={mode === m} {disabled} onclick={() => press(m)} title={name} aria-label={name} {@attach tip}>
         <Icon size={20} strokeWidth={1.75} />
-        {name}
       </button>
     {/if}
   {/each}
@@ -190,27 +195,29 @@
     <h4>Cut {host.activePiece + 1}</h4>
     {#key host.activePiece}<MaskScreen {host} inline />{/key}
   {/if}
-{:else if mode === 'move'}
+{:else if pile.length}
   <div class={['tiles', { sorting: air }]} bind:this={tiles} role="group" aria-label="Copies, the last on top" {@attach stay}>
     {#each pile as c, i (i)}
       <button
-        class={['button tile', { on: i === host.activeCopy, air: air?.from === i }]}
+        class={['button tile', { on: mode && i === host.activeCopy, air: air?.from === i }]}
+        {disabled}
         style:translate={shift(i)}
-        aria-pressed={i === host.activeCopy}
+        aria-pressed={!!mode && i === host.activeCopy}
         aria-label="Copy {i + 1}"
-        title="Drag to put it above or below the others"
+        title={mode ? 'Drag to put it above or below the others' : 'Move this copy'}
         onpointerdown={(e) => down(e, i)}
         onpointermove={move}
         onpointerup={() => end(true)}
         onpointercancel={() => end(false)}
         oncontextmenu={(e) => e.preventDefault()}
-        onclick={() => !dragged && (host.activeCopy = i)}
+        onclick={() => !dragged && take(i)}
       >
         {@render thumb(host.collagePieces.find((p) => p.n === c.piece), `rotate(${c.angle ?? 0}deg) scaleX(${c.flip ? -1 : 1})`)}
         {slot(i) + 1}
       </button>
     {/each}
   </div>
+  {#if mode}
   <div class="tools" role="group" aria-label="The copy in hand">
     <button class="button" onclick={() => addCopy(host)} disabled={!canAdd(host)} title="Another copy" aria-label="Another copy" {@attach tip}>
       <CopyPlus size={18} strokeWidth={1.75} />
@@ -222,6 +229,7 @@
       <Trash2 size={18} strokeWidth={1.75} />
     </button>
   </div>
+  {/if}
 {/if}
 
 <style>
@@ -232,12 +240,12 @@
   }
   /* As the Steps card's keys. */
   .modes .raised {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 44px;
     min-height: 0;
-    padding: 0 14px 0 12px;
+    padding: 0;
   }
   h4 {
     margin: 4px 0 -4px;

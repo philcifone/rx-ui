@@ -14,6 +14,11 @@ before 1.0, a change that breaks an import bumps the middle number.
   `stopCollage` ends either mode (Cuts no longer leads to Move), `hasPieces` counts only
   a piece with something drawn in it (Move came too early, and pressing it dropped the
   cut), and adding a Collage starts neither mode.
+- Collage's Cuts and Move are icons alone; a hold or the mouse shows their names. The
+  copies' tiles are in the card from the start: one tapped starts Move with it in hand.
+  **The app's part:** `collageCard`, the step `collagePieces` and `pile` are of, which
+  may be one whose card is only open. Its cuts are then loaded as the card opens and
+  kept until it closes, so Cuts and Move start at once.
 - **A tap on a card just opened lands where the finger is, on iOS.** `toTop` asked for
   more than the pane could scroll when the last card is short. Safari drew the list past
   its end but placed taps as if it had stopped, so a key near the top of the card folded
