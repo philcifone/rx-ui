@@ -15,6 +15,7 @@
   //
   // Photo | Result (glitchRx): the crop and the tilts before the steps, or of
   // the finished picture. An app without the choice leaves it out of its host.
+  import Magnifier from './Magnifier.svelte';
   import FlipHorizontal from '@lucide/svelte/icons/rectangle-horizontal';
   import FlipVertical from '@lucide/svelte/icons/rectangle-vertical';
   import PenLine from '@lucide/svelte/icons/pen-line';
@@ -151,6 +152,18 @@
   // ---------------------------------------------------------------------
   // Dragging
 
+  // The magnifier, for a finger: on the frame's corner or edge itself, not where
+  // the finger holds it, or on the end of the line being drawn.
+  let glass = $state.raw<{ x: number; y: number } | null>(null);
+  const fingered = (e: PointerEvent) => !!host.tool?.magnifier && e.pointerType !== 'mouse';
+  function lookAtFrame(e: PointerEvent, what: Grab) {
+    if (!fingered(e) || what === 'move') return;
+    const b = area.querySelector('.room')!.getBoundingClientRect();
+    const x = what.includes('w') ? frame.x : what.includes('e') ? frame.x + frame.w : e.clientX - b.left;
+    const y = what.includes('n') ? frame.y : what.includes('s') ? frame.y + frame.h : e.clientY - b.top;
+    glass = { x, y };
+  }
+
   type Grab = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w';
   let grab: { what: Grab; x: number; y: number; start: Px; id: number } | null = null;
   let area: HTMLDivElement;
@@ -210,11 +223,12 @@
       }
       store(p);
     }
+    lookAtFrame(e, w);
   }
 
   function up(e: PointerEvent) {
     e.stopPropagation();
-    if (grab && e.pointerId === grab.id) grab = null;
+    if (grab && e.pointerId === grab.id) grab = glass = null;
   }
 
   // ---------------------------------------------------------------------
@@ -233,7 +247,7 @@
   function stopDrawing() {
     drawing = false;
     lines = [];
-    pending = null;
+    pending = glass = null;
     note = null;
   }
 
@@ -272,13 +286,14 @@
     if (e.pointerId !== pending?.id) return;
     e.stopPropagation();
     pending.line = [pending.line[0], pending.line[1], ...place(e)];
+    if (fingered(e)) glass = { x: img.x + pending.line[2] * scale, y: img.y + pending.line[3] * scale };
   }
 
   async function lineUp(e: PointerEvent) {
     if (e.pointerId !== pending?.id) return;
     e.stopPropagation();
     const l = $state.snapshot(pending.line) as Line;
-    pending = null;
+    pending = glass = null;
     const back = invert(tilt);
     // A tap, or a stroke too short to have a direction: nothing.
     if (!back || Math.hypot(l[2] - l[0], l[3] - l[1]) * scale < 24) return;
@@ -344,55 +359,59 @@
   />
 {/snippet}
 
+{#snippet photo()}
+  {#if drawn}
+    <div
+      class={['photo', { cut: mode === 'crop' }]}
+      style:left="{img.x}px"
+      style:top="{img.y}px"
+      style:width="{img.w}px"
+      style:height="{img.h}px"
+    >
+      <img
+        src={drawn.url}
+        alt={host.cropResult === false ? 'The whole photo' : 'The whole result'}
+        draggable="false"
+        style:width="{drawn.w}px"
+        style:height="{drawn.h}px"
+        style:transform={drawn.transform}
+      />
+    </div>
+  {:else if host.cropCover && host.cropSize}
+    <!-- The stage's picture until then. It may be a crop: it lies in its
+         own part of the photo. -->
+    {const c = $derived(host.cropCover)}
+    {const at = $derived(placed(c.spin ?? 0, null))}
+    <div
+      class="photo"
+      style:left="{img.x}px"
+      style:top="{img.y}px"
+      style:width="{at.w}px"
+      style:height="{at.h}px"
+      style:transform={at.transform}
+    >
+      <!-- The small one under the larger: a phone may have to fetch or
+           decode the larger one again, and would show nothing meanwhile. -->
+      {#each new Set([c.under ?? c.url, c.url]) as src (src)}
+        <img
+          {src}
+          alt=""
+          draggable="false"
+          style:left="{c.rect.x * 100}%"
+          style:top="{c.rect.y * 100}%"
+          style:width="{c.rect.w * 100}%"
+          style:height="{c.rect.h * 100}%"
+        />
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <!-- The stage's own gestures (zoom, hold for the original) stay out. -->
 <div class="crop" onpointerdown={(e) => e.stopPropagation()} role="presentation">
   <div class="area" bind:this={area} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
     <div class="room" bind:clientWidth={aw} bind:clientHeight={ah}>
-      {#if drawn}
-        <div
-          class={['photo', { cut: mode === 'crop' }]}
-          style:left="{img.x}px"
-          style:top="{img.y}px"
-          style:width="{img.w}px"
-          style:height="{img.h}px"
-        >
-          <img
-            src={drawn.url}
-            alt={host.cropResult === false ? 'The whole photo' : 'The whole result'}
-            draggable="false"
-            style:width="{drawn.w}px"
-            style:height="{drawn.h}px"
-            style:transform={drawn.transform}
-          />
-        </div>
-      {:else if host.cropCover && host.cropSize}
-        <!-- The stage's picture until then. It may be a crop: it lies in its
-             own part of the photo. -->
-        {const c = $derived(host.cropCover)}
-        {const at = $derived(placed(c.spin ?? 0, null))}
-        <div
-          class="photo"
-          style:left="{img.x}px"
-          style:top="{img.y}px"
-          style:width="{at.w}px"
-          style:height="{at.h}px"
-          style:transform={at.transform}
-        >
-          <!-- The small one under the larger: a phone may have to fetch or
-               decode the larger one again, and would show nothing meanwhile. -->
-          {#each new Set([c.under ?? c.url, c.url]) as src (src)}
-            <img
-              {src}
-              alt=""
-              draggable="false"
-              style:left="{c.rect.x * 100}%"
-              style:top="{c.rect.y * 100}%"
-              style:width="{c.rect.w * 100}%"
-              style:height="{c.rect.h * 100}%"
-            />
-          {/each}
-        </div>
-      {/if}
+      {@render photo()}
       {#if host.cropSize}
         <div
           class={['frame', { fine: mode === 'straighten' }]}
@@ -426,7 +445,7 @@
           onpointerdown={lineDown}
           onpointermove={lineMove}
           onpointerup={lineUp}
-          onpointercancel={() => (pending = null)}
+          onpointercancel={() => (pending = glass = null)}
         >
           <svg aria-hidden="true">
             {#each lines as l, i (i)}
@@ -440,6 +459,18 @@
           </svg>
         </div>
       {/if}
+      <Magnifier at={glass} stage={{ w: aw, h: ah }}>
+        {@render photo()}
+        {#if drawing}
+          <svg class="over" aria-hidden="true">
+            {#if pending}
+              <line class="new thin" x1={img.x + pending.line[0] * scale} y1={img.y + pending.line[1] * scale} x2={img.x + pending.line[2] * scale} y2={img.y + pending.line[3] * scale} />
+            {/if}
+          </svg>
+        {:else}
+          <div class="frame thin" style:left="{frame.x}px" style:top="{frame.y}px" style:width="{frame.w}px" style:height="{frame.h}px"></div>
+        {/if}
+      </Magnifier>
     </div>
   </div>
 
@@ -763,7 +794,8 @@
     pointer-events: none;
   }
 
-  .draw svg {
+  .draw svg,
+  .over {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -780,6 +812,12 @@
 
   line.new {
     stroke-dasharray: 6 4;
+  }
+
+  /* In the magnifier, finer: these are drawn over twice their size there. */
+  .thin {
+    stroke-width: 0.8;
+    outline-width: 0.5px;
   }
 
   line.halo {

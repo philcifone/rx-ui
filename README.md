@@ -24,6 +24,7 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/dragrows`, `rx-ui/dragorder` | Dragging the edited list's rows: to another place, onto a step to group the two, into a group and out of it; and the rules for where a row goes. |
 | `rx-ui/SmushLine.svelte` | The smush line: dragged down past steps to press them into one picture, up to bring them back. |
 | `rx-ui/CropScreen.svelte` | The crop screen: crop, quarter turns, straighten, perspective and guided lines. |
+| `rx-ui/Magnifier.svelte` | A round lens for fine work with a finger, kept in a corner; for a pipette, each pixel a square and its color round the rim. |
 | `rx-ui/crop`, `rx-ui/tilt` | A crop's ratios in whole pixels; straighten and perspective as the engine does them, as a matrix for the page. |
 | `rx-ui/XMark.svelte` | The cross that closes things. |
 | `rx-ui/AddMaskKey.svelte` | Add mask, lit while there is one in use. |

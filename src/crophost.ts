@@ -7,6 +7,8 @@ import type { Crop } from './crop';
 import type { Line, Tilt } from './tilt';
 
 export interface CropHost {
+  /** `magnifier`: a finger on the frame's edge, or drawing a line, gets one. */
+  readonly tool?: { readonly magnifier: boolean };
   /** The frame, as shares of the photo the right way up; null when closed. */
   readonly cropping: { rect: Crop } | null;
   /** The photo's size the right way up. Null until the app knows it. */
