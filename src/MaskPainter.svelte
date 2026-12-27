@@ -36,6 +36,7 @@
   import { TINTS, addPoint, dragEnds, grab, grabHandle, pinOf, roundCoord, shapeKey, type ColorPin, type Grab, type MaskOp, type Stroke } from './mask';
   import { MAX_COLORS, pinOn, widened } from './maskcolor';
   import { drawStroke, meet, softEdge, type Box, type Layer } from './maskdraw';
+  import Magnifier from './Magnifier.svelte';
   import type { MaskHost } from './maskhost';
   import { MaskView, paintMask } from './maskview';
   import {
@@ -96,7 +97,6 @@
   let root = $state<HTMLDivElement>();
   let paint = $state<HTMLCanvasElement>();
   let guides = $state<HTMLCanvasElement>();
-  let lens = $state<HTMLCanvasElement>();
   const dpr = window.devicePixelRatio || 1;
 
   type Shape = Extract<MaskOp, { shape: 'linear' | 'radial' }>;
@@ -338,11 +338,22 @@
     ctx.clearRect(0, 0, guides.width, guides.height);
     ctx.save();
     ctx.scale(dpr, dpr); // draw in CSS pixels
+    drawGuides(ctx);
+    ctx.restore();
+  }
+
+  /** In the magnifier: finer lines, and no handles, which would lie over the
+   *  very spot looked at. */
+  let bare = false;
+  const fine = (w: number) => (bare ? w / 1.8 : w);
+
+  function drawGuides(ctx: CanvasRenderingContext2D) {
+    ctx.save();
     ctx.translate(rect.x, rect.y); // from the picture's top-left corner
     ctx.shadowColor = SHADOW;
     ctx.shadowBlur = 3;
     for (const s of shapes) {
-      if (s.i !== host.activeOp) drawPin(ctx, s.op);
+      if (s.i !== host.activeOp) !bare && drawPin(ctx, s.op);
       else if (s.op.shape === 'rect') drawRect(ctx, s.op);
       else if (s.op.shape === 'ellipse') drawEllipse(ctx, s.op);
       else if (s.op.shape === 'path') drawPath(ctx, s.op);
@@ -355,6 +366,7 @@
 
   /** A round handle: filled for the main one, hollow for the other; a ring when selected. */
   function dot(ctx: CanvasRenderingContext2D, x: number, y: number, filled: boolean, selected = false) {
+    if (bare) return;
     if (selected) {
       ctx.beginPath();
       ctx.arc(x, y, 12, 0, 2 * Math.PI);
@@ -376,7 +388,7 @@
     const [ax, ay] = [op.from[0] * w, op.from[1] * h];
     const [bx, by] = [op.to[0] * w, op.to[1] * h];
     ctx.strokeStyle = HANDLE;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = fine(2);
     ctx.beginPath();
     if (op.shape === 'radial') {
       ctx.arc(ax, ay, Math.hypot(bx - ax, by - ay), 0, 2 * Math.PI);
@@ -407,7 +419,7 @@
   function drawRect(ctx: CanvasRenderingContext2D, op: RectOp) {
     const g = rectGeom(op, rect.w, rect.h);
     ctx.strokeStyle = HANDLE;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = fine(2);
     ctx.beginPath();
     g.corners.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
@@ -424,7 +436,7 @@
   function drawEllipse(ctx: CanvasRenderingContext2D, op: EllipseOp) {
     const g = ellipseGeom(op, rect.w, rect.h, room);
     ctx.strokeStyle = HANDLE;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = fine(2);
     ctx.beginPath();
     ctx.ellipse(...g.centre, Math.max(1, g.hu), Math.max(1, g.hv), ((op.angle ?? 0) * Math.PI) / 180, 0, 2 * Math.PI);
     ctx.stroke();
@@ -456,7 +468,7 @@
         if (!on) return;
         ctx.beginPath();
         ctx.arc(x, y, 14, 0, 2 * Math.PI);
-        ctx.lineWidth = 2;
+        ctx.lineWidth = fine(2);
         ctx.strokeStyle = HANDLE;
         ctx.stroke();
       });
@@ -464,7 +476,7 @@
     // How far it is being widened.
     if (drag?.kind === 'color' && drag.far) {
       ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 2;
+      ctx.lineWidth = fine(2);
       ctx.strokeStyle = 'white';
       ctx.beginPath();
       ctx.arc(...drag.start, drag.far, 0, 2 * Math.PI);
@@ -476,13 +488,13 @@
   /** The line so far, and how it will close. */
   function drawLoop(ctx: CanvasRenderingContext2D, line: Pt[]) {
     ctx.strokeStyle = HANDLE;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = fine(2.5);
     ctx.lineJoin = 'round';
     ctx.beginPath();
     line.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
     ctx.stroke();
     ctx.setLineDash([5, 6]);
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = fine(1.5);
     ctx.beginPath();
     ctx.moveTo(...line[line.length - 1]);
     ctx.lineTo(...line[0]);
@@ -507,7 +519,7 @@
     const pts = op.points;
     const placing = host.penPlacing;
     ctx.strokeStyle = HANDLE;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = fine(2);
     trace(ctx, sides(pts, w, h, !placing));
     // While drawing, the side that will close it, dashed.
     if (placing && pts.length >= 2) {
@@ -520,13 +532,13 @@
     const hs = i !== null && pts[i] ? handlesPx(pts[i], w, h) : null;
     if (hs && i !== null) {
       const a = anchorPx(pts[i], w, h);
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = fine(1.5);
       ctx.beginPath();
       ctx.moveTo(...hs.in);
       ctx.lineTo(...a);
       ctx.lineTo(...hs.out);
       ctx.stroke();
-      for (const [x, y] of [hs.in, hs.out]) {
+      for (const [x, y] of bare ? [] : [hs.in, hs.out]) {
         ctx.beginPath();
         ctx.arc(x, y, 4.5, 0, 2 * Math.PI);
         ctx.fillStyle = HANDLE;
@@ -535,12 +547,13 @@
     }
     // Points as squares, as pen tools draw them; the first is larger while
     // it can close the path.
+    if (bare) return;
     pts.forEach((q, k) => {
       const [x, y] = anchorPx(q, w, h);
       const r = placing && k === 0 && pts.length >= 3 ? 7.5 : 5;
       ctx.fillStyle = k === i ? HANDLE : 'white';
       ctx.strokeStyle = k === i ? 'white' : HANDLE;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = fine(2);
       ctx.beginPath();
       ctx.rect(x - r, y - r, 2 * r, 2 * r);
       ctx.fill();
@@ -616,7 +629,7 @@
       freshRev = Infinity;
       cursor = onStage(e);
       showStroke(0);
-      if (host.tool.magnify) magnify();
+      if (fingered(e)) lookBrush();
       return;
     }
     const index = host.activeOp;
@@ -698,17 +711,17 @@
     host.colorPin = orig.length;
     drag = { ...base, pin: orig.length, added: true };
     cursor = onStage(e);
-    magnify(found.rgb);
+    glass = { ...cursor, rgb: found.rgb, beside: e.pointerType === 'mouse' };
   }
 
   /** The colors while a drag is at `p`: a new one widens, a pin moves. */
-  function colorMove(d: Extract<Drag, { kind: 'color' }>, p: Pt) {
+  function colorMove(d: Extract<Drag, { kind: 'color' }>, p: Pt, beside: boolean) {
     if (active?.shape !== 'color') return;
     const now = ($state.snapshot(active.color) ?? []) as ColorPin[];
     if (d.added) {
       d.far = Math.hypot(p[0] - d.start[0], p[1] - d.start[1]);
       now[d.pin] = widened(now[d.pin], (d.far - 7) / (long * 0.4));
-      lensAt = null;
+      glass = null;
     } else {
       const was = d.orig[d.pin].at;
       const to: Pt = [was[0] * rect.w + p[0] - d.start[0], was[1] * rect.h + p[1] - d.start[1]];
@@ -716,7 +729,7 @@
       if (!found) return;
       now[d.pin] = pinOn(found.rgb, found.at, d.orig[d.pin]);
       cursor = { x: found.at[0] * rect.w + rect.x, y: found.at[1] * rect.h + rect.y };
-      magnify(found.rgb);
+      glass = { ...cursor, rgb: found.rgb, beside };
     }
     host.updateMaskOp(uid!, d.index, { color: now }, false);
   }
@@ -828,7 +841,7 @@
         else if (had === 2) live.pressure[0] = Math.max(live.pressure[0], force(ev));
       }
       showStroke(from);
-      if (lensAt) magnify();
+      if (glass) lookBrush();
     } else if (drag?.kind === 'loop') {
       for (const ev of e.getCoalescedEvents?.() ?? [e]) {
         const q = clampTo(at(ev));
@@ -836,11 +849,12 @@
         if (Math.hypot(q[0] - last[0], q[1] - last[1]) >= 2) drag.line.push(q);
       }
       redrawGuides();
+      lookAt(e, drag, drag.line[drag.line.length - 1]);
     } else if (drag && uid) {
       // A few pixels of wobble is still a tap.
       if (!drag.moved && Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) < 4) return;
       drag.moved = true;
-      if (drag.kind === 'color') return colorMove(drag, p);
+      if (drag.kind === 'color') return colorMove(drag, p, e.pointerType === 'mouse');
       const to = onPhoto(drag, p);
       if (drag.kind === 'ellipse') {
         host.updateMaskOp(uid, drag.index, dragEllipse(drag.grab, drag.orig, drag.start, to, rect.w, rect.h, e.shiftKey), false);
@@ -852,15 +866,16 @@
       } else {
         host.setPenPoints(penDragged(drag, to), false);
       }
+      lookAt(e, drag, to);
     }
   }
 
   export function up(e: PointerEvent) {
+    glass = null;
     if (!root) return;
     if (live) {
       const stroke = live;
       live = null;
-      lensAt = null;
       if (e.pointerType !== 'mouse') cursor = null;
       if (uid && host.activeOp !== null) {
         // A tap on a pin picks that part rather than leaving a dab.
@@ -884,7 +899,6 @@
         return redrawGuides();
       }
       if (d.kind === 'color') {
-        lensAt = null;
         if (e.pointerType !== 'mouse') cursor = null;
         if (d.added || d.moved) host.commit();
         return redrawGuides();
@@ -943,9 +957,9 @@
 
   /** The gesture ended without a release (a second finger came down, or the system took it). */
   export function cancel() {
+    glass = null;
     if (live) {
       live = null;
-      lensAt = null;
       cursor = null;
       dropStroke();
     }
@@ -957,7 +971,6 @@
         host.updateMaskOp(uid, drag.index, { color: drag.orig }, false);
         host.colorPin = drag.orig.length ? Math.min(drag.pin, drag.orig.length - 1) : null;
       }
-      lensAt = null;
     }
     drag = null;
     redrawGuides();
@@ -1031,54 +1044,58 @@
     return `radial-gradient(closest-side, transparent ${stops[0].split(') ')[1]}, ${stops.join(', ')})`;
   });
 
-  // The magnifier: what a finger covers, for a small brush. It keeps to one
-  // corner, off the photo where there is room, and moves to the other only
-  // when the finger comes near.
-  const LENS = 112;
-  const TIMES = 2.2;
-  let lensSide = $state<'left' | 'right'>('left');
-  let lensAt = $state<{ x: number; y: number } | null>(null);
-  /** With `rgb`, the color found is what matters: the photo alone, its pixels
-   *  large, in a ring of that color. */
-  function magnify(rgb?: [number, number, number]) {
-    if (!cursor || !root?.parentElement || (!rgb && across > 36)) return void (lensAt = null);
-    const spot = (side: 'left' | 'right') => ({ x: side === 'left' ? LENS / 2 + 8 : stage.w - LENS / 2 - 8, y: LENS / 2 + 8 });
-    const near = (side: 'left' | 'right') => Math.hypot(cursor!.x - spot(side).x, cursor!.y - spot(side).y) < LENS / 2 + 46;
-    if (near(lensSide)) lensSide = lensSide === 'left' ? 'right' : 'left';
-    lensAt = spot(lensSide);
-    const c = lens;
-    const ctx = c?.getContext('2d');
-    if (!c || !ctx) return void requestAnimationFrame(() => lens && (live || drag) && magnify(rgb));
-    // What the stage shows there, picture by picture, then the mask.
-    const times = rgb ? 7 : TIMES;
-    const k = (c.width / LENS) * times;
-    const b = root.getBoundingClientRect();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = 'rgb(119 119 119)';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.setTransform(k, 0, 0, k, c.width / 2 - cursor.x * k, c.height / 2 - cursor.y * k);
-    ctx.imageSmoothingEnabled = !rgb;
-    for (const img of Array.from(root.parentElement.querySelectorAll('img'))) {
-      if (!img.complete || !img.naturalWidth) continue;
-      const r = img.getBoundingClientRect();
-      ctx.drawImage(img, r.x - b.x, r.y - b.y, r.width, r.height);
+  // The magnifier (Magnifier.svelte): what a finger covers, for a small brush
+  // and for whatever part of a shape is being placed.
+  let glass = $state.raw<{ x: number; y: number; rgb?: [number, number, number]; beside?: boolean } | null>(null);
+  const fingered = (e: PointerEvent) => host.tool.magnifier && e.pointerType !== 'mouse';
+
+  function lookBrush() {
+    glass = cursor && across <= 36 ? { ...cursor } : null;
+  }
+
+  /** Look at what drag `d`, got to `p`, is placing: the handle itself, which a
+   *  finger holds from up to a finger's width away. Nothing for a whole shape. */
+  function lookAt(e: PointerEvent, d: Drag, p: Pt) {
+    if (!fingered(e)) return;
+    const [w, h] = [rect.w, rect.h];
+    let dots: Pt[] = [];
+    if (d.kind === 'ends') {
+      if (d.grabbed === 'move') return;
+      if (isShape(active) && d.grabbed !== 'edge') dots = [active.from, active.to].map((q) => [q[0] * w, q[1] * h]);
+    } else if (d.kind === 'rect') {
+      if (d.grab.kind === 'move') return;
+      const g = active?.shape === 'rect' ? rectGeom(active, w, h) : null;
+      if (g) dots = [...g.corners, g.rotate];
+    } else if (d.kind === 'ellipse') {
+      if (d.grab === 'move') return;
+      const g = active?.shape === 'ellipse' ? ellipseGeom(active, w, h, room) : null;
+      if (g) dots = [g.long, g.wide, g.turn];
+    } else if (d.kind === 'pen') {
+      if (d.grab.kind !== 'point' && d.grab.kind !== 'handle' && d.grab.kind !== 'place') return;
+      const q = active?.shape === 'path' ? active.points[d.grab.i] : undefined;
+      if (q) dots = d.grab.kind === 'point' ? [anchorPx(q, w, h)] : Object.values(handlesPx(q, w, h) ?? {}) as Pt[];
     }
-    ctx.strokeStyle = 'white';
-    ctx.lineWidth = 1.5 / times;
-    if (rgb) {
-      const half = 5 / times;
-      ctx.strokeRect(cursor.x - half, cursor.y - half, 2 * half, 2 * half);
+    const far = (q: Pt) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const best = dots.sort((a, b) => far(a) - far(b))[0];
+    const [x, y] = best && far(best) < 40 ? best : p;
+    glass = { x: x + rect.x, y: y + rect.y };
+  }
+
+  /** Over the photo in the magnifier: the mask, then the brush or the lines. */
+  function inGlass(ctx: CanvasRenderingContext2D) {
+    if (!glass || glass.rgb) return;
+    if (paint) ctx.drawImage(paint, 0, 0, stage.w, stage.h);
+    if (live) {
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
-      ctx.arc(cursor.x, cursor.y, (LENS / 2 - 4) / times, 0, 2 * Math.PI);
-      ctx.lineWidth = 8 / times;
-      ctx.strokeStyle = `rgb(${rgb.join(' ')})`;
+      ctx.arc(glass.x, glass.y, across / 2, 0, 2 * Math.PI);
       ctx.stroke();
       return;
     }
-    if (paint) ctx.drawImage(paint, 0, 0, stage.w, stage.h);
-    ctx.beginPath();
-    ctx.arc(cursor.x, cursor.y, across / 2, 0, 2 * Math.PI);
-    ctx.stroke();
+    bare = true;
+    drawGuides(ctx);
+    bare = false;
   }
 
   /** Strokes keep their size to 1/100,000 of the picture, as positions do. */
@@ -1111,19 +1128,18 @@
       style:background={fade}
     ></div>
   {/if}
-  {#if lensAt}
-    <canvas
-      class="lens"
-      bind:this={lens}
-      width={LENS * Math.min(dpr, 2)}
-      height={LENS * Math.min(dpr, 2)}
-      style:left="{lensAt.x - LENS / 2}px"
-      style:top="{lensAt.y - LENS / 2}px"
-      style:width="{LENS}px"
-      style:height="{LENS}px"
-      aria-hidden="true"
-    ></canvas>
-  {/if}
+  <Magnifier
+    at={glass}
+    {stage}
+    from={root?.parentElement}
+    paint={inGlass}
+    times={glass?.rgb ? 7 : 2.2}
+    pixels={!!glass?.rgb}
+    color={glass?.rgb ? `rgb(${glass.rgb.join(' ')})` : undefined}
+    beside={glass?.beside}
+    cross={!brushy}
+    rev={host.imageRevision}
+  />
 </div>
 
 <style>
@@ -1160,13 +1176,5 @@
 
   .cursor.erase {
     outline-style: dashed;
-  }
-
-  .lens {
-    inset: auto;
-    border-radius: 50%;
-    box-shadow:
-      0 0 0 2.5px white,
-      0 3px 12px rgb(0 0 0 / 0.5);
   }
 </style>

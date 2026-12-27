@@ -142,8 +142,8 @@ export interface ToolState {
   tint: Tint;
   /** The views and colors are open beside the apple. */
   views: boolean;
-  /** Small brushes get a magnifier (a switch in the app's Settings). */
-  magnify: boolean;
+  /** Fine work with a finger gets a magnifier (a switch in the app's Settings). */
+  magnifier: boolean;
 }
 
 /** A color over the picture, black and white, or the picture cut out on gray. */
@@ -171,12 +171,15 @@ export const DEFAULT_TOOL: ToolState = {
   look: 'color',
   tint: 'red',
   views: false,
-  magnify: false,
+  magnifier: true,
 };
 
 /** Settings from storage, with anything stale or broken replaced by defaults. */
 export function cleanTool(saved: unknown): ToolState {
   const t = { ...DEFAULT_TOOL, ...(saved && typeof saved === 'object' ? saved : {}) } as ToolState;
+  // Before 0.9.0 it was for small brushes alone, off unless asked for: that
+  // choice is not carried over.
+  delete (t as { magnify?: boolean }).magnify;
   if (t.tool !== 'paint' && t.tool !== 'erase') t.tool = 'paint';
   if (!['color', 'bw', 'cutout'].includes(t.look)) t.look = 'color';
   if (!(t.tint in TINTS)) t.tint = 'red';

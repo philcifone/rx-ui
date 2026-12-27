@@ -3,6 +3,25 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.9.0 (2026-12-27)
+
+- New: `Magnifier.svelte`, a round lens that shows what a finger covers. It draws the
+  stage's pictures, or takes the page's own elements as children, for a picture under a
+  perspective transform. **Replaces** a pipette's own loupe in an app that has one.
+- **Masks: every handle, a pen's points and a loop have it,** not only small brushes. It
+  looks at the handle itself, which a finger holds off-center. For a finger or a pen; a
+  mouse no longer gets one, except on a color range.
+- **The crop screen has it** on the frame's corners and edges, and on the end of a line
+  drawn in Perspective.
+- **Breaking:** `ToolState.magnify` is now `magnifier`, on by default; the old choice is
+  not carried over. **The app's part:** its Settings switch, whose words should say it is
+  for fine work, not only brushes. The crop screen reads it from the host's `tool`, if
+  there is one.
+- **The list's heading is bigger** (20 px), with a line from it to the keys (`.title-line`
+  in `depth.css`, for an app's own headings too).
+- New: `StairsMark.svelte` and `EaselMark.svelte`, and `ListBar`'s `Icon`, a mark before the
+  heading. **The app's part:** pass `StairsMark` for Steps.
+
 ## 0.8.5 (2026-12-27)
 
 - New: `hoverscroll`, a sideways row that a mouse moves by resting near its end, or by its
