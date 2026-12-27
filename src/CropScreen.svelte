@@ -26,6 +26,7 @@
   import type { CropHost } from './crophost';
   import SliderRow from './SliderRow.svelte';
   import { MAX_LINES, invert, isLevel, mapLine, matrix3d, mul, scaled, spinMatrix, tiltMatrix, type Line, type Mat, type Tilt } from './tilt';
+  import ConfirmKeys from './ConfirmKeys.svelte';
   import XMark from './XMark.svelte';
 
   let { host }: { host: CropHost } = $props();
@@ -312,6 +313,9 @@
 
   // ---------------------------------------------------------------------
 
+  /** Cancel asks first, if there is something to lose. */
+  let asking = $state(false);
+
   function key(e: KeyboardEvent) {
     // A value being typed: Enter is its own.
     const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range';
@@ -320,7 +324,8 @@
       host.applyCrop();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      host.cancelCrop();
+      if (host.cropDirty && !asking) asking = true;
+      else host.cancelCrop();
     }
   }
 
@@ -550,7 +555,14 @@
       {/if}
     </div>
     <div class="row">
-      <button class="icon-btn flat" onclick={() => host.cancelCrop()} title="Cancel" aria-label="Cancel"><XMark /></button>
+      <ConfirmKeys
+        bind:asking
+        flat
+        title="Cancel"
+        Icon={XMark}
+        sure={!host.cropDirty}
+        choices={[{ name: 'Drop the changes', title: 'Leave the crop as it was', act: () => host.cancelCrop() }]}
+      />
       <button class="plain" onclick={reset} title="The photo as it came: no crop, turn, straightening or perspective">Reset</button>
       <span class="size dim">{#if host.cropSize}{px.w}x{px.h}{/if}</span>
       <button class="button primary" onclick={() => host.applyCrop()}>Crop</button>
