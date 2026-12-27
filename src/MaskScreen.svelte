@@ -268,8 +268,8 @@
 {/snippet}
 
 {#snippet original(p: Extract<MaskOp, { shape: 'color' | 'brightness' }>, i: number)}
-  <!-- A named mask always reads the original: every step sees the same. -->
-  {#if !host.maskTarget?.number}
+  <!-- A piece is always cut from the original. -->
+  {#if !host.maskTarget?.number || host.maskTarget.listed}
     <label class="row">
       <span class="grow small">Read the original photo</span>
       <input
@@ -538,6 +538,7 @@
         type="text"
         aria-label="Name"
         maxlength="60"
+        data-room={from && on.length > 1 ? 88 : undefined}
         value={host.maskDraft}
         oninput={(e) => (host.maskDraft = e.currentTarget.value)}
         onblur={() => !forWhom && rename()}

@@ -14,7 +14,7 @@
 // engine draws.
 
 import { into } from './collage';
-import type { CopyOf, Lists } from './lists';
+import { asCut, type CopyOf, type Lists } from './lists';
 import type { Picture } from './maskcolor';
 import type { MaskMode, MaskOp, Stroke } from './mask';
 
@@ -666,14 +666,14 @@ export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads:
       fillOutline(out, pathOutline(op.points, photo));
       break;
     case 'brightness': {
-      const p = reads.picture?.(depth > 0 || !!op.original);
+      const p = reads.picture?.(!!op.original);
       if (!p) break;
       const l = readOver({ w: p.w, h: p.h, v: p.brightness() }, 1, lies(reads.pictureOn, photo), area);
       inRange(l.v, op);
       return l;
     }
     case 'color': {
-      const p = op.color?.length ? reads.picture?.(depth > 0 || !!op.original) : null;
+      const p = op.color?.length ? reads.picture?.(!!op.original) : null;
       return p ? readOver({ w: p.w, h: p.h, v: p.matching(op.color!) }, 1, lies(reads.pictureOn, photo), area) : out;
     }
     case 'mask':
@@ -681,7 +681,9 @@ export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads:
     case 'piece': {
       const p = reads.lists?.pieces?.[op.piece - 1];
       if (!p) break;
-      const outline = (b: Box) => drawNamed(p.mask, photo, canvas, b, reads, depth);
+      // Always of the photo itself, so a cut is the same wherever it is used.
+      const cut: Reads = { ...reads, picture: () => reads.picture?.(true) ?? null, edges: (o) => reads.edges?.(asCut(o)) ?? null };
+      const outline = (b: Box) => drawNamed(p.mask, photo, canvas, b, cut, depth);
       if (op.which === 'original' || op.which === 'both') out.v.set(outline(area).v);
       if (op.which !== 'original') drawCopies(out, p.copy ?? [], p.center, photo, canvas, outline);
       break;

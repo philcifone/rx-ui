@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mask, MaskOp } from './mask';
 import { drawMask } from './maskdraw';
-import { addPiece, canList, copyPieces, dropUnused, freeName, joinLists, listsOf, partsIn, pileOf, unlinkMask, saveMask, listedAs, usable, useOf, usedOnce, usersOf, withPile, type Lists, type Naming } from './lists';
+import { addPiece, copyPieces, dropUnused, freeName, LISTS, savedLists, joinLists, listsOf, partsIn, pileOf, unlinkMask, saveMask, listedAs, usable, useOf, usedOnce, usersOf, withPile, type Lists, type Naming } from './lists';
 
 const coat: Lists = {
   masks: [{ name: 'Sky' }, { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] }],
@@ -116,7 +116,9 @@ describe('what uses what', () => {
 
   it('finds every part inside, which read the photo itself', () => {
     expect(partsIn([{ shape: 'piece', mode: 'add', piece: 1 }], l).map((o) => o.shape)).toEqual(['piece', 'mask', 'brightness']);
-    expect(partsIn([{ shape: 'mask', mode: 'add', mask: 1 }], l)[1]).toMatchObject({ original: true });
+    // A named mask reads what it says; a piece is cut from the photo itself.
+    expect(partsIn([{ shape: 'mask', mode: 'add', mask: 1 }], l)[1]).not.toHaveProperty('original');
+    expect(partsIn([{ shape: 'piece', mode: 'add', piece: 1 }], l)[2]).toMatchObject({ original: true });
   });
 
   it('counts the steps that show a mask, through a piece or another mask too', () => {
@@ -176,14 +178,17 @@ describe("a step's own mask and the list", () => {
     });
   }
 
-  it('keeps a mask that reads the picture at its step out of the list', () => {
+  it('reads the original in lists saved before a part could say', () => {
     const range: MaskOp = { shape: 'brightness', mode: 'add', low: 0, high: 1, soft: 0 };
-    expect([canList({ op: [rect] }), canList({ op: [{ ...range, original: true }] }), canList({ op: [rect, range] })]).toEqual([true, true, false]);
+    const masks = [{ name: 'Sky', op: [range, rect] }, { name: 'Empty' }];
+    expect(savedLists({ masks })).toEqual({ masks: [{ name: 'Sky', op: [{ ...range, original: true }, rect] }, { name: 'Empty' }] });
+    expect(savedLists({ masks, lists_version: LISTS })).toEqual({ masks });
+    expect(savedLists(null)).toEqual({});
   });
 
-  it('reads the original photo from the list', () => {
-    const { lists } = saveMask({}, { op: [{ shape: 'brightness', mode: 'add', low: 0, high: 1, soft: 0 }] }, 'Sky');
-    expect(lists.masks).toEqual([{ name: 'Sky', op: [{ shape: 'brightness', mode: 'add', low: 0, high: 1, soft: 0, original: true }] }]);
+  it('keeps what a part reads, in the list too', () => {
+    const op: MaskOp[] = [{ shape: 'brightness', mode: 'add', low: 0, high: 1, soft: 0 }];
+    expect(saveMask({}, { op }, 'Sky').lists.masks).toEqual([{ name: 'Sky', op }]);
   });
 
   it('says where a mask went when others are taken out', () => {

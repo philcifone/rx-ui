@@ -36,7 +36,7 @@ export interface MaskHost {
    * for it: a step has one part, that uses it there. The app sees to it: adding
    * to a step or pasting (`addComponent`, `pasteMaskOps`) makes a mask in the list
    * and opens that, and a step's own mask, from an older setlist, joins the list
-   * as it is opened (lists.ts's `saveMask`, while `canList`).
+   * as it is opened (lists.ts's `saveMask`).
    *
    * `maskUsers`: the steps and groups that may use one, those switched off or
    * smushed too. `unlinkMask` puts the parts of a mask in place of the part that
@@ -102,8 +102,10 @@ export interface MaskHost {
    * made after the steps), a thousand pixels or so on the longer side: the
    * original, before any step, and the one that reaches this step. Null until
    * it is there. A color or brightness part needs one of them, and says which
-   * (`original`); in a named mask it is always the original (`partsIn` in
-   * lists.ts finds those, however deep).
+   * (`original`); in a piece's outline it is always the original (`partsIn` in
+   * lists.ts finds them all, however deep). For a listed mask, this step is the
+   * one it was opened from, or the first that uses it; with none, `step` is null
+   * and the original stands in.
    */
   readonly maskPictures: { readonly original: Picture | null; readonly step: Picture | null };
   /** Where these lie on the photo, in shares of it, if a crop is made before
