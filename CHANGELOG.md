@@ -22,6 +22,8 @@ before 1.0, a change that breaks an import bumps the middle number.
   when there is nothing to lose (`sure`).
 - **The crop screen's Cancel asks** when something changed. **The app's part:** `cropDirty`.
 - `lists`: new `usersOf`, `usedOnce` and `canList`; `quickMask` is now `unlinkMask`.
+- Fixed: leaving the app in the middle of a drag left the row, or the smush line, stuck on
+  the screen. It goes back to where it was; a touch the system takes no longer smushes.
 
 ## 0.9.0 (2026-12-27)
 
