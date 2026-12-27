@@ -236,13 +236,24 @@ export const usesMask = (ops: MaskOp[], n: number, l: Lists): boolean => partsIn
  *  themselves, through another mask or by a piece cut out with it, and whether
  *  anything at all does (another mask may, that no step uses). */
 export function useOf(n: number, users: Naming[], l: Lists): { steps: number; any: boolean } {
-  const steps = users.filter((u) => {
+  const steps = usersOf(n, users, l).length;
+  return { steps, any: steps > 0 || usedInside(n, l) };
+}
+
+/** Those of `users` that show mask `n`, as `useOf` counts them. */
+export function usersOf<T extends Naming>(n: number, users: T[], l: Lists): T[] {
+  return users.filter((u) => {
     const cut = (u.pieces ?? []).map((piece): MaskOp => ({ shape: 'piece', mode: 'add', piece }));
     return usesMask([...(u.mask?.op ?? []), ...cut], n, l);
-  }).length;
-  const any = steps > 0 || !!l.pieces?.some((p) => p.mask === n) || !!l.masks?.some((m) => usesMask(m.op ?? [], n, l));
-  return { steps, any };
+  });
 }
+
+/** Whether a piece is cut out with mask `n`, or another mask uses it. */
+const usedInside = (n: number, l: Lists): boolean => !!l.pieces?.some((p) => p.mask === n) || !!l.masks?.some((m) => usesMask(m.op ?? [], n, l));
+
+/** Whether one step and nothing else uses mask `n`: taken off it, the mask can
+ *  go too. */
+export const usedOnce = (n: number, users: Naming[], l: Lists): boolean => usersOf(n, users, l).length === 1 && !usedInside(n, l);
 
 /** The masks that can be a part of a mask: all but `within`, the one being
  *  made (0 for a step's own), and those that use it, for that would never end. */
@@ -254,7 +265,7 @@ export function usable(l: Lists, within = 0): { masks: number[]; pieces: number[
   };
 }
 
-// -- Quick masks and the list ----------------------------------------------------
+// -- A step's own mask and the list -----------------------------------------------
 
 const copyOf = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** In the list, what is read from the photo is read from the original. */
@@ -270,7 +281,14 @@ export function listedAs(mask: Mask | undefined): number {
 /** A part that is what it uses, untouched. */
 const plainPart = (op: MaskOp) => op.mode === 'add' && !op.off && (op.opacity ?? 1) === 1 && !op.feather && !op.grow && !op.refine;
 
-/** A quick mask put in the list, and what the step has instead: a part that
+/**
+ * Whether a step's own mask covers the same once it is in the list. There, color
+ * and brightness are read from the original photo; a part that reads the picture
+ * at its step would not.
+ */
+export const canList = (mask: Mask): boolean => !mask.op?.some((op) => (op.shape === 'brightness' || op.shape === 'color') && !op.original);
+
+/** A step's own mask put in the list, and what the step has instead: a part that
  *  uses it. */
 export function saveMask(l: Lists, mask: Mask, name = 'Mask'): { lists: Lists; mask: Mask; number: number } {
   const masks = [...(l.masks ?? []), { name: freeName(name, l.masks), ...(mask.invert ? { invert: true } : {}), op: forList(mask.op ?? []) }];
@@ -283,7 +301,7 @@ export function saveMask(l: Lists, mask: Mask, name = 'Mask'): { lists: Lists; m
  * that is the same mask; otherwise (it is grown, say, or limits what is above
  * it) it gets a copy of its own in the list, whose number is given.
  */
-export function quickMask(l: Lists, mask: Mask, i: number): { lists: Lists; mask: Mask; number?: number } {
+export function unlinkMask(l: Lists, mask: Mask, i: number): { lists: Lists; mask: Mask; number?: number } {
   const ops = mask.op ?? [];
   const op = ops[i];
   const from = op?.shape === 'mask' ? l.masks?.[op.mask - 1] : undefined;

@@ -3,6 +3,26 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased
+
+- **Breaking: every mask is in Masks**, whoever asked for it. A step uses one from there;
+  making one from a step's card names it after the step, and duplicates of a step share it.
+  A step's own mask from an older setlist joins the list as it is opened, except one that
+  reads the picture at its step (`canList`). **The app's part** (`maskhost.ts` says each):
+  - `addComponent` and `pasteMaskOps` on a step make a listed mask and open that;
+  - new: `maskListOpen`, `takeOffMask`, `maskDraft`, `splitMask`, and `on` and `from` in
+    `maskTarget`; `quickMask` is now `unlinkMask`; `saveMask` is gone from the host;
+  - a mask key of its own that shows and hides `MaskList`, which goes above the steps'
+    title bar and has no heading any more.
+- **The mask screen's header:** the name, a tap to rename it, and under it what the mask is
+  on. A new name for a mask on several steps asks: rename it on all, or save a new mask for
+  this step. The trash can is a key, and offers to take the mask off or delete it.
+- **A step's card** shows the photo's masks first under Add mask, and its trash can asks.
+- `ConfirmKeys` can wrap the app's own key (`key`), be a bare icon (`flat`), and act at once
+  when there is nothing to lose (`sure`).
+- **The crop screen's Cancel asks** when something changed. **The app's part:** `cropDirty`.
+- `lists`: new `usersOf`, `usedOnce` and `canList`; `quickMask` is now `unlinkMask`.
+
 ## 0.9.0 (2026-12-27)
 
 - New: `Magnifier.svelte`, a round lens that shows what a finger covers. It draws the

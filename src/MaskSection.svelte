@@ -4,17 +4,21 @@
   // its own, always in sight. The parts are only listed here; a tap on one,
   // or adding one, opens the mask screen (MaskScreen), where they are worked
   // on. With no parts there is no mask: the step shows everywhere.
+  //
+  // The mask is one of the photo's (Masks), by name. The trash can asks: off this
+  // step, or, if nothing else uses it, gone from Masks too.
   import Copy from '@lucide/svelte/icons/copy';
-  import Share from '@lucide/svelte/icons/share';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { tip } from './hold';
-  import { listedAs } from './lists';
-  import { drawn, inUse, type Mask } from './mask';
+  import ConfirmKeys from './ConfirmKeys.svelte';
+  import { listedAs, usedOnce } from './lists';
+  import { inUse, type Mask } from './mask';
   import AddMaskKey from './AddMaskKey.svelte';
   import MaskAdd from './MaskAdd.svelte';
   import type { MaskHost } from './maskhost';
   import MaskParts from './MaskParts.svelte';
   import SliderRow from './SliderRow.svelte';
+  import XMark from './XMark.svelte';
 
   interface Props {
     host: MaskHost;
@@ -33,6 +37,14 @@
   let { host, id, mask, opacity, onopacity, usable, what = 'step', maskable = true }: Props = $props();
 
   const ops = $derived(mask?.op ?? []);
+  const number = $derived(listedAs(mask));
+  const removals = $derived([
+    ...(number ? [{ name: 'Take off', Icon: XMark, title: `This ${what} shows everywhere again; the mask stays in Masks`, act: () => host.takeOffMask(id) }] : []),
+    ...(!number || usedOnce(number, [...host.maskUsers], host.maskLists)
+      ? [{ name: 'Delete mask', title: 'Delete the mask for good', act: () => host.takeOffMask(id, true) }]
+      : []),
+  ]);
+  let asking = $state(false);
   let adding = $state(false);
   let copied = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,6 +60,8 @@
 {#snippet add()}
   <MaskAdd
     {host}
+    within={number}
+    masksFirst
     onadd={(start) => {
       adding = false;
       host.addComponent(id, start);
@@ -83,8 +97,8 @@
       lists={host.maskLists}
       disabled={!usable}
       onpick={(i) => host.selectComponent(id, i)}
-      ontoggle={(i) => host.toggleMaskOff(id, i)}
-      onremove={(i) => host.removeMaskOps(id, [i])}
+      ontoggle={(i) => host.toggleMaskOff(id, number ? undefined : i)}
+      onremove={number ? undefined : (i) => host.removeMaskOps(id, [i])}
     />
   {/if}
   {#if maskable || mask}
@@ -92,17 +106,13 @@
     <AddMaskKey bind:open={adding} lit={inUse(mask)} disabled={!usable} title="Add mask: choose where this {what} shows" />
     <span class="said dim" aria-live="polite">{copied}</span>
     {#if ops.length}
-      <button class="icon" onclick={copy} disabled={!usable} title="Copy the whole mask" aria-label="Copy the whole mask">
-        <Copy size={17} strokeWidth={1.75} />
-      </button>
-      {#if !listedAs(mask)}
-        <button class="icon" onclick={() => host.saveMask(id)} disabled={!usable || !ops.some(drawn)} title="Add it to Masks, for other {what}s to use" aria-label="Add this mask to Masks" {@attach tip}>
-          <Share size={17} strokeWidth={1.75} />
+      <!-- While it asks, the question has the row. -->
+      {#if !asking}
+        <button class="icon" onclick={copy} disabled={!usable} title="Copy the whole mask" aria-label="Copy the whole mask">
+          <Copy size={17} strokeWidth={1.75} />
         </button>
       {/if}
-      <button class="icon danger" onclick={() => host.removeMaskOps(id, ops.map((_, i) => i))} disabled={!usable} title="Delete the whole mask" aria-label="Delete the whole mask" {@attach tip}>
-        <Trash2 size={17} strokeWidth={1.75} />
-      </button>
+      <ConfirmKeys bind:asking title="Remove the mask" Icon={Trash2} choices={removals} disabled={!usable} />
     {/if}
   </div>
   {/if}

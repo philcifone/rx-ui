@@ -22,7 +22,8 @@
     /** Select one more, or let it go; without it, a hold does nothing. */
     onselect?: (index: number) => void;
     ontoggle: (index: number) => void;
-    onremove: (index: number) => void;
+    /** Without it, the rows have no trash can. */
+    onremove?: (index: number) => void;
   }
   let { mask, lists = {}, active = null, selected = [], disabled = false, onpick, onselect, ontoggle, onremove }: Props = $props();
 
@@ -68,9 +69,11 @@
         </span>
       </button>
       <MaskToggle {off} what="this part" onclick={() => ontoggle(i)} {disabled} />
-      <button class="icon danger" onclick={() => onremove(i)} title="Remove this part" aria-label="Remove {name}" {disabled}>
-        <Trash2 size={17} strokeWidth={1.75} />
-      </button>
+      {#if onremove}
+        <button class="icon danger" onclick={() => onremove(i)} title="Remove this part" aria-label="Remove {name}" {disabled}>
+          <Trash2 size={17} strokeWidth={1.75} />
+        </button>
+      {/if}
     </li>
   {/each}
 </ul>
