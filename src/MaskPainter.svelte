@@ -221,7 +221,15 @@
       const t = setTimeout(() => untrack(place), REST_MS);
       return () => clearTimeout(t);
     }
-    untrack(place);
+    if (at) return untrack(place);
+    // Opening: the screen shows first, and the mask, which can take a moment
+    // on a phone, right after.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const f = requestAnimationFrame(() => (t = setTimeout(() => untrack(place))));
+    return () => {
+      cancelAnimationFrame(f);
+      clearTimeout(t);
+    };
   });
 
   // The mask changed: only what differs is drawn.
