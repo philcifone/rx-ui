@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased (0.9.0)
+## 0.9.0 (2026-12-27)
 
 - New: `Magnifier.svelte`, a round lens that shows what a finger covers. It draws the
   stage's pictures, or takes the page's own elements as children, for a picture under a
