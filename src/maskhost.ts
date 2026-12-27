@@ -100,4 +100,10 @@ export interface MaskHost {
    * An app without it has no Refine slider.
    */
   readonly maskEdges?: ReadonlyMap<string, Light>;
+  /**
+   * The mask is about to be drawn, which can hold up the page for a moment:
+   * show that the app is working, at once, until the function returned is
+   * called.
+   */
+  drawingMask?(): () => void;
 }

@@ -28,7 +28,9 @@ before 1.0, a change that breaks an import bumps the middle number.
 - Starting on a Collage scrolls only the panel, not the page round it (iOS).
 - **A mask made of a Collage's copies opens about four times quicker.** Its outline was
   drawn again for every copy, and every copy looked at the whole screen. The mask screen
-  also opens before the mask is drawn, not after.
+  also opens before the mask is drawn, not after. **The app's part:** `drawingMask`, to
+  show its working line at once meanwhile. The line has to glide by `transform`: by
+  `left` it stands still while the page is held up.
 - **One trash can on the mask screen**, beside Done, and it asks first: it turns into
   Remove part, Delete mask, or both, for 5 seconds. A listed mask that something uses
   still cannot be deleted. On a desktop the parts keep theirs, in their list.
