@@ -16,6 +16,7 @@
     "./CollageStage.svelte": "./src/CollageStage.svelte",
     "./CropScreen.svelte": "./src/CropScreen.svelte",
     "./ConfirmKeys.svelte": "./src/ConfirmKeys.svelte",
+    "./keyboard": "./src/keyboard.ts",
     "./DoneKey.svelte": "./src/DoneKey.svelte",
     "./EaselMark.svelte": "./src/EaselMark.svelte",
     "./EditBar.svelte": "./src/EditBar.svelte",

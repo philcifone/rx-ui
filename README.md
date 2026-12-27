@@ -22,6 +22,7 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/SliderRow.svelte`, `rx-ui/InfoKey.svelte`, `rx-ui/RangeInput.svelte` | A setting on one line: its name, slider and value, with its explanation behind a tiny (i). The slider alone. |
 | `rx-ui/ListBar.svelte` | The list's title bar: its name, the keys that fold and edit it, and what is smushed. |
 | `rx-ui/dragrows`, `rx-ui/dragorder` | Dragging the edited list's rows: to another place, onto a step to group the two, into a group and out of it; and the rules for where a row goes. |
+| `rx-ui/keyboard` | Keeps the field being typed in clear of a phone's keyboard, and of iOS's own keys above it: `clearOfKeyboard()` once, as the app starts. |
 | `rx-ui/SmushLine.svelte` | The smush line: dragged down past steps to press them into one picture, up to bring them back. |
 | `rx-ui/CropScreen.svelte` | The crop screen: crop, quarter turns, straighten, perspective and guided lines. |
 | `rx-ui/Magnifier.svelte` | A round lens for fine work with a finger, kept in a corner; for a pipette, each pixel a square and its color round the rim. |
