@@ -13,6 +13,7 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/EditBar.svelte` | The bar at the foot of the list being edited: select all, Group, Smush and its menu, Done, duplicate, remove. |
 | `rx-ui/GroupPanel.svelte` | A group of steps: its tinted panel, header, how it blends as one, and Ungroup. |
 | `rx-ui/ShakeRow.svelte`, `rx-ui/DoneKey.svelte` | The Shake row; the Done key, a green check on a gray key. |
+| `rx-ui/ConfirmKeys.svelte` | A key that asks first, in place: a tap turns it into what it would do, for a few seconds. |
 | `rx-ui/Handle.svelte`, `rx-ui/pane` | The grabber on a phone's bottom pane: drag or tap it between pulled up, resting and down; and the rules for where it settles. |
 | `rx-ui/MaskScreen.svelte`, `rx-ui/MaskPainter.svelte`, `rx-ui/MaskSection.svelte` | Masks: the screen a mask is worked on, the tools on the photo, and a card's section with its opacity and list of parts. All three take the app's store as `host` (`rx-ui/maskhost` says what it must have). |
 | `rx-ui/MaskList.svelte` | Masks: the setlist's named masks, a card over the steps. Takes the same `host`. |

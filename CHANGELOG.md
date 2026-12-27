@@ -26,6 +26,13 @@ before 1.0, a change that breaks an import bumps the middle number.
   its end but placed taps as if it had stopped, so a key near the top of the card folded
   it. `within` (`scroll`) keeps any such scroll inside the pane.
 - Starting on a Collage scrolls only the panel, not the page round it (iOS).
+- **A mask made of a Collage's copies opens about four times quicker.** Its outline was
+  drawn again for every copy, and every copy looked at the whole screen. The mask screen
+  also opens before the mask is drawn, not after.
+- **One trash can on the mask screen**, beside Done, and it asks first: it turns into
+  Remove part, Delete mask, or both, for 5 seconds. A listed mask that something uses
+  still cannot be deleted. On a desktop the parts keep theirs, in their list.
+- New: `ConfirmKeys.svelte`, a key that asks in place before it acts.
 
 ## 0.8.3 (2026-12-26)
 

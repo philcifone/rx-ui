@@ -34,6 +34,7 @@
   import Unlink from '@lucide/svelte/icons/unlink';
   import X from '@lucide/svelte/icons/x';
   import BandRange from './BandRange.svelte';
+  import ConfirmKeys from './ConfirmKeys.svelte';
   import DoneKey from './DoneKey.svelte';
   import DualRange from './DualRange.svelte';
   import { hold, tip } from './hold';
@@ -132,6 +133,31 @@
   const number = $derived(host.maskTarget?.listed ? (host.maskTarget.number ?? 0) : op?.shape === 'mask' ? op.mask : 0);
   const use = $derived(number ? useOf(number, [...host.maskUsers], host.maskLists) : null);
   const savable = $derived(!host.maskTarget?.number && ops.some(drawn) && !listedAs(mask));
+
+  /** What the header's trash can takes out: the parts in hand, or all of it. On
+   *  a desktop each part has its own in the list. One that steps use stays. */
+  const removals = $derived.by(() => {
+    const chosen = $state.snapshot(host.selected);
+    const [listed, any] = [!!host.maskTarget?.listed, !!use?.any];
+    const parts = {
+      name: several ? `Remove ${chosen.length} parts` : 'Remove part',
+      title: 'Take it out of the mask',
+      act: () => host.removeMaskOps(id, chosen),
+    };
+    const whole = {
+      name: 'Delete mask',
+      title: listed ? 'Take the whole mask out of Masks' : 'Delete the whole mask',
+      act: () => (listed ? host.removeMask(number) : host.removeMaskOps(id, ops.map((_, i) => i))),
+    };
+    const some = sheet && chosen.length > 0 && !adding && (chosen.length < ops.length || (listed && any));
+    return [...(some ? [parts] : []), ...((listed ? !any : sheet && ops.length) ? [whole] : [])];
+  });
+  let asking = $state(false);
+  // Another part or mask in hand: the question was about the last one.
+  $effect(() => {
+    void [id, host.activeOp, host.selected.length, ops.length];
+    asking = false;
+  });
 
   /** The color in hand of a color range. */
   const pin = $derived(op?.shape === 'color' && op.color?.length ? Math.min(host.colorPin ?? 0, op.color.length - 1) : null);
@@ -476,29 +502,35 @@
   {#if !inline}
   <div class="head lip">
     <h3 class="title serif"><span class="dim">Mask:</span> {host.maskTarget?.name ?? ''}</h3>
-    {#if savable}
-      <button class="icon" onclick={() => host.saveMask(id)} title="Add it to Masks, for other {words.many} to use" aria-label="Add this mask to Masks" {@attach tip}>
-        <Share size={18} strokeWidth={1.75} />
+    <!-- While it asks, the question has the row. -->
+    {#if !asking}
+      {#if savable}
+        <button class="icon" onclick={() => host.saveMask(id)} title="Add it to Masks, for other {words.many} to use" aria-label="Add this mask to Masks" {@attach tip}>
+          <Share size={18} strokeWidth={1.75} />
+        </button>
+      {/if}
+      <button
+        class="icon"
+        onclick={() => host.setTool({ show: !tool.show })}
+        aria-pressed={tool.show}
+        aria-label="Show the mask"
+        title={tool.show ? 'Hide the mask to see the picture' : 'Show the mask'}
+      >
+        {#if tool.show}<Apple size={19} strokeWidth={1.75} style="fill: {rgb(tool.tint)}" />{:else}<Slashed paths={OFF_PATHS.apple} size={19} />{/if}
+      </button>
+      <button
+        class={['icon arrow', { open: tool.views }]}
+        onclick={() => host.setTool({ views: !tool.views })}
+        aria-expanded={tool.views}
+        aria-label="Mask views and colors"
+        title="Mask views and colors"
+      >
+        <ChevronDown size={17} strokeWidth={1.75} />
       </button>
     {/if}
-    <button
-      class="icon"
-      onclick={() => host.setTool({ show: !tool.show })}
-      aria-pressed={tool.show}
-      aria-label="Show the mask"
-      title={tool.show ? 'Hide the mask to see the picture' : 'Show the mask'}
-    >
-      {#if tool.show}<Apple size={19} strokeWidth={1.75} style="fill: {rgb(tool.tint)}" />{:else}<Slashed paths={OFF_PATHS.apple} size={19} />{/if}
-    </button>
-    <button
-      class={['icon arrow', { open: tool.views }]}
-      onclick={() => host.setTool({ views: !tool.views })}
-      aria-expanded={tool.views}
-      aria-label="Mask views and colors"
-      title="Mask views and colors"
-    >
-      <ChevronDown size={17} strokeWidth={1.75} />
-    </button>
+    {#if sheet || host.maskTarget?.listed}
+      <ConfirmKeys bind:asking title={removals.length ? 'Remove' : 'In use: it can be removed once nothing uses it'} Icon={Trash2} choices={removals} />
+    {/if}
     <DoneKey title="Done with the mask (Enter)" onclick={() => host.stopMasking()} />
   </div>
   {/if}
@@ -546,15 +578,6 @@
             }}
           />
           <span class="note dim">{usedBy(use, words)}</span>
-          <button
-            class="icon danger"
-            onclick={() => host.removeMask(number)}
-            disabled={use.any}
-            title={use.any ? 'In use: it can be removed once nothing uses it' : 'Remove it from Masks'}
-            aria-label="Remove it from Masks"
-          >
-            <Trash2 size={17} strokeWidth={1.75} />
-          </button>
         </div>
         {#if use.steps > 1}<p class="note dim">A change shows in all {count(use.steps, words)}.</p>{/if}
         {#if !ops.length && use.any}<p class="note dim">Empty: what uses it shows nowhere.</p>{/if}
@@ -594,7 +617,7 @@
             <div class="row part">
               <span class="serif grow">{host.selected.length} parts</span>
               {@render clipboard()}
-              {@render trash()}
+              {#if inline}{@render trash()}{/if}
             </div>
             {@render edge(op)}
           {:else}
@@ -608,7 +631,7 @@
                 </div>
               {:else}{@render join(op, active)}{/if}
               <MaskToggle off={!!op.off || !!mask?.off} what="this part" onclick={() => host.toggleMaskOff(id, active)} />
-              {@render trash()}
+              {#if inline}{@render trash()}{/if}
             </div>
             {#if own}<div class="row">{@render join(op, active)}</div>{/if}
             {#if at === 'own'}

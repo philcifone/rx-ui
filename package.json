@@ -15,6 +15,7 @@
     "./CollageCard.svelte": "./src/CollageCard.svelte",
     "./CollageStage.svelte": "./src/CollageStage.svelte",
     "./CropScreen.svelte": "./src/CropScreen.svelte",
+    "./ConfirmKeys.svelte": "./src/ConfirmKeys.svelte",
     "./DoneKey.svelte": "./src/DoneKey.svelte",
     "./EditBar.svelte": "./src/EditBar.svelte",
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
