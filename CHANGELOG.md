@@ -3,6 +3,13 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.8.5 (2026-12-27)
+
+- New: `hoverscroll`, a sideways row that a mouse moves by resting near its end, or by its
+  wheel (the add tab's). **Replaces** the apps' own `lib/hoverscroll.ts`. The row now waits
+  0.3 s, comes up to speed slowly, and goes a third slower. It used to jump under a mouse
+  that came in across its end.
+
 ## 0.8.4 (2026-12-27)
 
 - **Collage: specks take no touches.** A cut by color has specks all over the photo, and

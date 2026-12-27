@@ -31,6 +31,7 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/closegap` | A deleted step slipping away while the others close its gap. |
 | `rx-ui/slider`, `rx-ui/scroll` | Slider scales; scrolling one box, not the page. |
 | `rx-ui/hold` | Press and hold (`hold`), and an icon button's name shown while held (`tip`; the app styles `.tip-bubble`). |
+| `rx-ui/hoverscroll` | A sideways row that a mouse moves by resting near its end, or by its wheel. |
 | `rx-ui/words` | What the app calls a step (`{ one: 'jam', many: 'jams' }`), for the components' words. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
 
