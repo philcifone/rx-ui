@@ -31,6 +31,11 @@ export interface Sketch {
   height: number;
 }
 
+/** An outline to draw now. `dx`: how far right it goes, in ems. */
+export interface Near extends Sketch {
+  dx: number;
+}
+
 export const UNITS = 16384;
 
 export interface Font {
@@ -73,9 +78,12 @@ export class Letters {
   private server: LettersFrom | null = null;
   private kept = new Map<string, Drawn>();
   private wanted = new Map<string, Text>();
+  /** The last outline drawn for some words, and for a text at some place. */
+  private lately = new Map<string, { sketch: Sketch; ems: number }>();
   /** Asked for now: not again meanwhile. */
   private asked = new Set<string>();
   private asking = false;
+  private drawing = false;
 
   from(server: LettersFrom): void {
     this.server = server;
@@ -123,6 +131,25 @@ export class Letters {
     return null;
   }
 
+  /** What to draw for a text at once: its outline, or until that comes the last
+   *  one of the same words, or else of the text that lay there (typing). An
+   *  outline scales with the text; only a new line break has to wait. */
+  near(t: Text): Near | null {
+    const ems = t.width / t.size;
+    const keys = [JSON.stringify([t.words, t.font, t.spacing ?? 1.2, t.align ?? 'left']), t.at.join()];
+    const sketch = this.of(t)?.sketch;
+    if (sketch) {
+      if (this.lately.size > KEPT) this.lately.clear();
+      for (const k of keys) this.lately.set(k, { sketch, ems });
+      return { ...sketch, dx: 0 };
+    }
+    const was = this.lately.get(keys[0]) ?? this.lately.get(keys[1]);
+    if (!was) return null;
+    // Its box had another width in ems: the lines keep to the side they are set to.
+    const side = t.align === 'center' ? 0.5 : t.align === 'right' ? 1 : 0;
+    return { ...was.sketch, dx: (ems - was.ems) * side };
+  }
+
   /** Have these texts' outlines here, for what works them out at once. */
   async load(texts: Text[]): Promise<void> {
     const missing = texts.filter((t) => !this.kept.has(lettersKey(t)));
@@ -133,9 +160,11 @@ export class Letters {
   }
 
   private async ask(): Promise<void> {
+    // One request at a time: a slider would send one for every step it makes.
+    if (this.drawing || !this.server || !this.wanted.size) return;
     const batch = [...this.wanted];
     this.wanted.clear();
-    if (!this.server || !batch.length) return;
+    this.drawing = true;
     for (const [key] of batch) this.asked.add(key);
     try {
       const drawn = await this.server.draw(batch.map(([, t]) => t));
@@ -149,6 +178,8 @@ export class Letters {
       // The server is away, or refused one: the next change asks again.
     } finally {
       for (const [key] of batch) this.asked.delete(key);
+      this.drawing = false;
+      if (this.wanted.size) void this.ask();
     }
   }
 }

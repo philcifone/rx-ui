@@ -5,7 +5,7 @@
   // stay as they are.
   import { letters } from './letters';
   import type { Paper, Rect } from './paper';
-  import { drawPaper, type Last } from './paperdraw';
+  import { drawPaper } from './paperdraw';
 
   interface Props {
     paper: Paper;
@@ -18,7 +18,6 @@
   let { paper, photo, stage, side }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement>();
-  const last: Last = new Map();
   const dpr = window.devicePixelRatio || 1;
 
   $effect(() => {
@@ -34,7 +33,7 @@
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, stage.w, stage.h);
-    drawPaper(ctx, paper, photo, side, last);
+    drawPaper(ctx, paper, photo, side);
   });
 </script>
 

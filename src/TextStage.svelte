@@ -17,7 +17,7 @@
   let { text, rect, onchange }: Props = $props();
 
   const words = $derived<Words>({ kind: 'text', color: '', ...text });
-  const box = $derived(boxOf(words, rect, letters.of(text)?.sketch.height));
+  const box = $derived(boxOf(words, rect, letters.near(text)?.height));
   const handle = $derived<Pt>([box.x + box.w, box.y + box.h / 2]);
   let root: SVGSVGElement;
   let drag: { size: boolean; start: Pt; it: Words; moved: boolean } | null = null;
@@ -49,7 +49,7 @@
     if (drag.size) return onchange({ width: resized(drag.it, dx, dy, rect).width }, false);
     // The middle of the photo holds it a little.
     let next = moved(drag.it, dx, dy, rect);
-    const b = boxOf(next, rect, letters.of(text)?.sketch.height);
+    const b = boxOf(next, rect, letters.near(text)?.height);
     const [ox, oy] = [rect.w / 2 - b.x - b.w / 2, rect.h / 2 - b.y - b.h / 2];
     guide = { x: Math.abs(ox) < 7, y: Math.abs(oy) < 7 };
     if (guide.x || guide.y) next = moved(next, guide.x ? ox : 0, guide.y ? oy : 0, rect);

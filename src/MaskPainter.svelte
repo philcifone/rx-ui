@@ -455,7 +455,7 @@
   /** A text's box, and the handle at its right. */
   const asItem = (op: TextOp): Words => ({ kind: 'text', color: '', words: op.words, font: op.font, size: op.size, at: op.at, width: op.width });
   function textGeom(op: TextOp) {
-    const box = boxOf(asItem(op), rect, letters.of(op)?.sketch.height);
+    const box = boxOf(asItem(op), rect, letters.near(op)?.height);
     return { box, wider: [box.x + box.w, box.y + box.h / 2] as Pt };
   }
   function drawText(ctx: CanvasRenderingContext2D, op: TextOp) {

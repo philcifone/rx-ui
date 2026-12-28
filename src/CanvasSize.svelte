@@ -1,11 +1,11 @@
 <script lang="ts">
   // The canvas's size. Closed, one key that says it. Opened: the inches, the dpi
-  // with its lock, and the ratios and paper sizes; the frame on the stage can be
+  // with its lock, and the ratios; the frame on the stage can be
   // pulled only then. X puts the size back as it was, Set keeps it.
   //
   // The lock: closed, the inches hold, and another dpi means more or fewer pixels
   // in the file (a large photo made small for a print). Open, the pixels hold and
-  // the dpi says how large they print. Inches typed, or a paper size, close it.
+  // the dpi says how large they print. Inches typed close it.
   import Frame from '@lucide/svelte/icons/frame';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
@@ -56,23 +56,10 @@
     { name: '3:2', r: [3, 2] },
     { name: '7:5', r: [7, 5] },
   ];
-  /** Papers by their inches, long side first. */
-  const PAPERS: [number, number][] = [
-    [6, 4],
-    [7, 5],
-    [10, 8],
-  ];
-  const isPaper = ([a, b]: [number, number]) => !!paper.inches && Math.abs(Math.max(inches.w, inches.h) - a) < 0.005 && Math.abs(Math.min(inches.w, inches.h) - b) < 0.005;
-  const anyPaper = $derived(PAPERS.some(isPaper));
   function pick(r: Ratio) {
     ratio = r;
     if (r) onpaper(shaped(paper, photo, r));
   }
-  function pickPaper([a, b]: [number, number]) {
-    ratio = null;
-    onpaper(photo.w >= photo.h ? onPaper(paper, photo, a, b) : onPaper(paper, photo, b, a));
-  }
-
   /** A number typed; what is no number is put back. */
   function typed(box: HTMLInputElement, what: 'w' | 'h' | 'dpi') {
     const v = parseFloat(box.value.replace(',', '.'));
@@ -115,13 +102,8 @@
   </div>
   <div class="ratios" {@attach hoverScroll}>
     <div class="segmented" role="radiogroup" aria-label="Ratio">
-      {#each RATIOS.map((r) => ({ ...r, on: !anyPaper && String(ratio) === String(r.r) })) as r (r.name)}
+      {#each RATIOS.map((r) => ({ ...r, on: String(ratio) === String(r.r) })) as r (r.name)}
         <button role="radio" aria-checked={r.on} class={{ on: r.on }} onclick={() => pick(r.r)}>{r.name}</button>
-      {/each}
-    </div>
-    <div class="segmented" role="radiogroup" aria-label="Paper size in inches">
-      {#each PAPERS.map((p) => ({ p, name: `${p[1]}x${p[0]}`, on: isPaper(p) })) as { p, name, on } (name)}
-        <button role="radio" aria-checked={on} class={{ on }} onclick={() => pickPaper(p)} title="{name} inches">{name}</button>
       {/each}
     </div>
   </div>

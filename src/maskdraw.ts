@@ -689,10 +689,11 @@ export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads:
       break;
     }
     case 'text': {
-      // Empty until its letters come from the server.
-      const letter = letters.of(op)?.sketch;
+      // Until its letters come from the server, the last ones; at first, none.
+      const letter = letters.near(op);
+      const em = op.size * Math.max(photo.w, photo.h);
       const [x, y] = at(op.at);
-      if (letter) fillOutlines(out, outlineOf(letter.path, x, y, op.size * Math.max(photo.w, photo.h)));
+      if (letter) fillOutlines(out, outlineOf(letter.path, x + letter.dx * em, y, em));
       break;
     }
     case 'rect':

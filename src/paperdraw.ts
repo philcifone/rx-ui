@@ -1,7 +1,7 @@
 // A canvas's border and items, drawn on the page as the engine draws them
 // (paper.rs): the same outlines, gradients and letters, at the screen's size.
 
-import { UNITS, letters, type Text } from './letters';
+import { UNITS, letters, type Near, type Text } from './letters';
 import { ellipseOutline, pathOutline, rectOutline } from './maskdraw';
 import { paperRect, type Drawing, type Item, type Paper, type Rect, type Words } from './paper';
 
@@ -16,25 +16,15 @@ function pathOf(d: string): Path2D {
   return p;
 }
 
-/** The last letters each text had, by whoever draws it: they stay until the
- *  ones asked for come, so typing does not flicker. */
-export type Last = Map<unknown, { path: string; height: number }>;
-
-/** A text's letters: those it has now, or the last ones. */
-export function lettersFor(t: Text, who: unknown, last: Last): { path: string; height: number } | null {
-  const now = letters.of(t)?.sketch;
-  if (now) last.set(who, now);
-  return now ?? last.get(who) ?? null;
-}
-
 /** Fill a text on a picture that lies at `on`. */
-export function drawText(ctx: CanvasRenderingContext2D, t: Text, path: string, on: Rect, color: string): void {
+export function drawText(ctx: CanvasRenderingContext2D, t: Text, letter: Near, on: Rect, color: string): void {
   const s = (t.size * Math.max(on.w, on.h)) / UNITS;
   ctx.save();
   ctx.translate(on.x + t.at[0] * on.w, on.y + t.at[1] * on.h);
   ctx.scale(s, s);
+  ctx.translate(letter.dx * UNITS, 0);
   ctx.fillStyle = color;
-  ctx.fill(pathOf(path));
+  ctx.fill(pathOf(letter.path));
   ctx.restore();
 }
 
@@ -77,7 +67,7 @@ export function layers(items: Item[] = []): { under: (Drawing | Words)[]; over: 
 
 /** Draw one side of the picture, which lies at `on`: the paper itself and what
  *  is under the picture, or what is over it. All of it stays on the paper. */
-export function drawPaper(ctx: CanvasRenderingContext2D, p: Paper, on: Rect, side: 'under' | 'over', last: Last): void {
+export function drawPaper(ctx: CanvasRenderingContext2D, p: Paper, on: Rect, side: 'under' | 'over'): void {
   const r = paperRect(p.border, on);
   ctx.save();
   ctx.beginPath();
@@ -90,12 +80,11 @@ export function drawPaper(ctx: CanvasRenderingContext2D, p: Paper, on: Rect, sid
     ctx.fillStyle = p.color;
     ctx.fillRect(r.x + l, r.y + t, r.w - l - rr, r.h - t - b);
   }
-  const items = p.item ?? [];
-  for (const it of layers(items)[side]) {
+  for (const it of layers(p.item)[side]) {
     if (it.kind === 'shape') drawShape(ctx, it, on);
     else {
-      const l = lettersFor(it, items.indexOf(it), last);
-      if (l) drawText(ctx, it, l.path, on, it.color);
+      const letter = letters.near(it);
+      if (letter) drawText(ctx, it, letter, on, it.color);
     }
   }
   ctx.restore();

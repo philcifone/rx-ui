@@ -55,7 +55,7 @@
   const items = $derived(paper.item ?? []);
   type Any = Drawing | Words;
   const inHand = $derived(open === null || sizing ? null : (items[open] ?? null));
-  const linesOf = (it: Any) => (it.kind === 'text' ? letters.of(it)?.sketch.height : undefined);
+  const linesOf = (it: Any) => (it.kind === 'text' ? letters.near(it)?.height : undefined);
   const boxed = $derived(inHand && inHand.kind !== 'photo' && !inHand.off ? boxOf(inHand, at, linesOf(inHand)) : null);
   /** Where the item's handle is, on the picture. */
   const handle = (b: Rect, it: Any): Pt => [b.x + b.w, it.kind === 'text' ? b.y + b.h / 2 : b.y + b.h];
