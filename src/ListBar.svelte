@@ -6,6 +6,10 @@
   // A smush is said here too, in a line under the name: how much was pressed
   // into the picture the list starts from. A tap opens the card on what was
   // smushed, read only, and Unsmush. While editing the list it is only said.
+  //
+  // While the app works (`working`), the mark glows slowly, as a lit key does;
+  // with `beat`, a heartbeat runs along the line too. Both only move and fade,
+  // so they keep going while the page itself is held up.
   import type { Component } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -42,8 +46,12 @@
     onfold: () => void;
     onedit: () => void;
     onunsmush: () => void;
+    /** Something you are waiting for is under way: the mark glows. */
+    working?: boolean;
+    /** The line beats while it does. */
+    beat?: boolean;
   }
-  let { name, Icon, words, any, editing, selected = 0, folded, smush, onfold, onedit, onunsmush }: Props = $props();
+  let { name, Icon, words, any, editing, selected = 0, folded, smush, onfold, onedit, onunsmush, working = false, beat = false }: Props = $props();
 
   let opened = $state(false);
   const open = $derived(opened && !!smush && !editing);
@@ -75,7 +83,13 @@
 
 <div class="list-bar">
   <div class="line">
-    {#if Icon}<span class="mark"><Icon size={20} strokeWidth={1.75} /></span>{/if}
+    {#if Icon}
+      <span class={['mark', { working }]}>
+        <Icon size={20} strokeWidth={1.75} />
+        <!-- The same, lit, faded in and out over it. -->
+        <span class="shine"><Icon size={20} strokeWidth={1.75} /></span>
+      </span>
+    {/if}
     {#if smush && !editing}
       <button class="name" onclick={() => (opened = !opened)} aria-expanded={open} title="{count(smush.count, words)} smushed into the picture: {open ? 'hide' : 'show'} them">
         {@render title()}
@@ -87,7 +101,11 @@
         {#if smush}{@render smushed()}{/if}
       </div>
     {/if}
-    <span class="title-line"></span>
+    <span class={['title-line', { working }]}>
+      {#if beat}
+        <span class="run" aria-hidden="true"><svg viewBox="0 0 56 28" width="56" height="28"><path d="M0 14h12c2 0 2-3 4-3s2 3 4 3h3l3-11 5 21 3-10h4c3 0 3-4 6-4s3 4 6 4h6" /></svg></span>
+      {/if}
+    </span>
     <div class="keys" role="group" aria-label="The list of {words.many}">
       <button
         class={['raised glow', { lit: folded }]}
@@ -155,8 +173,72 @@
 
   .mark {
     flex: none;
+    position: relative;
     display: grid;
     color: var(--accent);
+  }
+
+  .shine {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    opacity: 0;
+    /* depth.css's lit key. */
+    filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent));
+  }
+
+  .working .shine {
+    animation: swell 1.4s ease-in-out infinite;
+  }
+
+  @keyframes swell {
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .title-line {
+    container-type: inline-size;
+    position: relative;
+  }
+
+  /* The beat hides the flat line under it, and is cut at the line's ends. */
+  .run {
+    position: absolute;
+    inset: -14px 0 -13px;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .working .run {
+    visibility: visible;
+  }
+
+  .run svg {
+    display: block;
+    background: var(--card);
+    animation: beat 1.8s linear infinite;
+    animation-play-state: paused;
+  }
+
+  .working .run svg {
+    animation-play-state: running;
+  }
+
+  .run path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  @keyframes beat {
+    from {
+      transform: translateX(-56px);
+    }
+    to {
+      transform: translateX(100cqw);
+    }
   }
 
   /* As wide as its words: the line runs from them to the keys. */
@@ -321,6 +403,15 @@
   @media (prefers-reduced-motion: reduce) {
     .turn {
       transition: none;
+    }
+
+    .working .shine {
+      animation: none;
+      opacity: 1;
+    }
+
+    .run {
+      display: none;
     }
   }
 </style>
