@@ -34,6 +34,22 @@
   const sizeText = (size: number) => (size * 100).toFixed(1);
   const spacing = $derived(text.spacing ?? 1.2);
 
+  // Typing is a change to undo after a pause, not at the end alone: a tap on a key
+  // does not always end it on an iPhone.
+  const PAUSE_MS = 700;
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  function typed(words: string) {
+    onchange({ words }, false);
+    clearTimeout(pause);
+    pause = setTimeout(done, PAUSE_MS);
+  }
+  function done() {
+    clearTimeout(pause);
+    pause = undefined;
+    onchange({}, true);
+  }
+  $effect(() => () => clearTimeout(pause));
+
   const missing = $derived(letters.of(text)?.missing ?? '');
   const font = $derived(letters.fonts.find((f) => f.id === text.font));
   /** Marks the font has no letters of its own for. */
@@ -52,8 +68,8 @@
     placeholder="Text"
     aria-label="Text"
     {disabled}
-    oninput={(e) => onchange({ words: e.currentTarget.value }, false)}
-    onchange={() => onchange({}, true)}
+    oninput={(e) => typed(e.currentTarget.value)}
+    onchange={done}
     spellcheck="false"
   ></textarea>
   <p class="hint dim">**bold** &nbsp; *italic* &nbsp; # heading &nbsp; - list</p>

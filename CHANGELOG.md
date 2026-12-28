@@ -3,6 +3,19 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## Unreleased
+
+- **The crop screen has a Canvas tab,** if the app has `setCropPaper` (`crophost.ts` says
+  the rest): a border round the picture, its print size, and shapes and text on it. Needs
+  `glitchrx-core`'s `[paper]`, and `PaperLayer` twice round the app's own picture.
+- **Straighten is on the Crop tab** now, with its grid while it moves.
+- **Masks have letters** (`shape: 'text'`). **The app's part:** `letters.from({ fonts, draw })`
+  as it starts, with the server's `/api/fonts` and `/api/letters`; and `text` in whatever it
+  does to every part of a mask (turns, tilts).
+- New: `letters` and `paper` (the plain logic, as the engine's), `paperdraw`,
+  `PaperLayer`, `TextCard`, `TextStage` (a text on the photo), `FontRow`, `Swatches`,
+  `CanvasStage`, `CanvasSize` and `CanvasTray`.
+
 ## 0.11.0 (2026-12-27)
 
 - **A group is a tray,** sunk in the list with its cards standing in it, in place of the

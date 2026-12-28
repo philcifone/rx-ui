@@ -24,7 +24,11 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/dragrows`, `rx-ui/dragorder` | Dragging the edited list's rows: to another place, onto a step to group the two, into a group and out of it; and the rules for where a row goes. |
 | `rx-ui/keyboard` | Keeps the field being typed in clear of a phone's keyboard, and of iOS's own keys above it: `clearOfKeyboard()` once, as the app starts. |
 | `rx-ui/SmushLine.svelte` | The smush line: dragged down past steps to press them into one picture, up to bring them back. |
-| `rx-ui/CropScreen.svelte` | The crop screen: crop, quarter turns, straighten, perspective and guided lines. |
+| `rx-ui/CropScreen.svelte` | The crop screen: crop, quarter turns, straighten, perspective and guided lines; and the canvas, for an app that has one. |
+| `rx-ui/CanvasStage.svelte`, `rx-ui/CanvasSize.svelte`, `rx-ui/CanvasTray.svelte` | The canvas's parts, as the crop screen uses them: the paper under the fingers, its size, and the list of what is on it. |
+| `rx-ui/PaperLayer.svelte`, `rx-ui/paper`, `rx-ui/paperdraw` | A picture's canvas on the app's own stage, under and over the picture; its sizes and items, as the engine works them out. |
+| `rx-ui/TextCard.svelte`, `rx-ui/TextStage.svelte`, `rx-ui/FontRow.svelte`, `rx-ui/Swatches.svelte` | A text's settings, wherever it is; a text on the photo, to move; the fonts; a color. |
+| `rx-ui/letters` | Texts as outlines from the server, kept as they come, so the page needs no font files. |
 | `rx-ui/Magnifier.svelte` | A round lens for fine work with a finger, kept in a corner; for a pipette, each pixel a square and its color round the rim. |
 | `rx-ui/crop`, `rx-ui/tilt` | A crop's ratios in whole pixels; straighten and perspective as the engine does them, as a matrix for the page. |
 | `rx-ui/XMark.svelte` | The cross that closes things. |
