@@ -7,9 +7,12 @@
   // into the picture the list starts from. A tap opens the card on what was
   // smushed, read only, and Unsmush. While editing the list it is only said.
   //
-  // While the app works (`working`), the mark glows slowly, as a lit key does;
-  // with `beat`, a heartbeat runs along the line too. Both only move and fade,
-  // so they keep going while the page itself is held up.
+  // While the app works (`working`), the mark and the line glow together, slowly.
+  // With `beat` the line is a heart monitor instead: each sweep draws new beats
+  // over the last ones, a small gap ahead of them, and when the work is done one
+  // more sweep draws the flat line back; the mark glows with the spikes.
+  // Either way the sweep or swell under way is finished, never cut off. They only
+  // move and fade, so they keep going while the page itself is held up.
   import type { Component } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -17,6 +20,7 @@
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import Pencil from '@lucide/svelte/icons/pencil';
   import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
+  import { BEAT, GAP, SWEEP_MS, glowFrames, shift } from './heartbeat';
   import { tip } from './hold';
   import { count, type Noun } from './words';
 
@@ -46,13 +50,51 @@
     onfold: () => void;
     onedit: () => void;
     onunsmush: () => void;
-    /** Something you are waiting for is under way: the mark glows. */
+    /** Something you are waiting for is under way: the mark and the line glow. */
     working?: boolean;
-    /** The line beats while it does. */
+    /** A heart monitor and a flicker in place of the glow. */
     beat?: boolean;
   }
   let { name, Icon, words, any, editing, selected = 0, folded, smush, onfold, onedit, onunsmush, working = false, beat = false }: Props = $props();
 
+  /** The light is on: from the start of the work until the last swell, or the
+   *  sweep that draws the flat line back, has finished. */
+  let running = $state(false);
+  /** The monitor's sweeps, counted; what this one draws, and what it draws over. */
+  let sweep = $state(0);
+  let beats = $state(true);
+  let over = $state(false);
+  $effect(() => {
+    if (!working || running) return;
+    running = beats = true;
+    over = false;
+    sweep++;
+  });
+  /** A swell has finished. */
+  const swelled = () => {
+    if (!working) running = false;
+  };
+  /** A sweep has: more beats while the work goes on, then the flat line. */
+  const swept = () => {
+    if (!working && !beats) {
+      running = false;
+      return;
+    }
+    over = beats;
+    beats = working;
+    sweep++;
+  };
+  // The mark glows as each spike is drawn; not over the flat line, and not with
+  // reduced motion, where it is simply lit.
+  let line = $state<HTMLElement>();
+  let shine = $state<HTMLElement>();
+  $effect(() => {
+    if (!beat || !running || !beats || !line || !shine || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const glow = shine.animate(glowFrames(line.clientWidth, sweep), SWEEP_MS);
+    return () => glow.cancel();
+  });
+
+  const uid = $props.id();
   let opened = $state(false);
   const open = $derived(opened && !!smush && !editing);
 
@@ -73,6 +115,17 @@
   </h2>
 {/snippet}
 
+{#snippet trace(id: string, x: number)}
+  <svg width="100%" height="28">
+    <defs>
+      <pattern {id} {x} width={BEAT} height="28" patternUnits="userSpaceOnUse">
+        <path d="M0 14.5h8c2 0 2-3 4-3s2 3 4 3h3l3-11 5 21 3-10h4c3 0 3-4 6-4s3 4 6 4h18" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="28" fill="url(#{id})" />
+  </svg>
+{/snippet}
+
 {#snippet smushed()}
   <span class="said">
     <FoldVertical size={13} strokeWidth={1.75} />
@@ -81,13 +134,13 @@
   </span>
 {/snippet}
 
-<div class="list-bar">
+<div class={['list-bar', beat ? 'beat' : 'swell', { working, running }]}>
   <div class="line">
     {#if Icon}
-      <span class={['mark', { working }]}>
+      <span class="mark">
         <Icon size={20} strokeWidth={1.75} />
         <!-- The same, lit, faded in and out over it. -->
-        <span class="shine"><Icon size={20} strokeWidth={1.75} /></span>
+        <span class="shine" aria-hidden="true" bind:this={shine}><Icon size={20} strokeWidth={1.75} /></span>
       </span>
     {/if}
     {#if smush && !editing}
@@ -101,9 +154,25 @@
         {#if smush}{@render smushed()}{/if}
       </div>
     {/if}
-    <span class={['title-line', { working }]}>
+    <span class="title-line" bind:this={line}>
       {#if beat}
-        <span class="run" aria-hidden="true"><svg viewBox="0 0 56 28" width="56" height="28"><path d="M0 14h12c2 0 2-3 4-3s2 3 4 3h3l3-11 5 21 3-10h4c3 0 3-4 6-4s3 4 6 4h6" /></svg></span>
+        {#if running}
+          <span class="monitor" aria-hidden="true" style:--gap="{GAP}px" style:--sweep="{SWEEP_MS}ms">
+            {#key sweep}
+              {#if over}<span class="last">{@render trace(`${uid}-last`, shift(sweep - 1))}</span>{/if}
+              <!-- A window that slides over the last ones; what it shows stays put. -->
+              <span class="window" onanimationend={(e) => e.target === e.currentTarget && swept()}>
+                <span class="ink">
+                  <span class="still">
+                    {#if beats}{@render trace(`${uid}-beats`, shift(sweep))}{:else}<span class="flat"></span>{/if}
+                  </span>
+                </span>
+              </span>
+            {/key}
+          </span>
+        {/if}
+      {:else}
+        <span class="line-shine" aria-hidden="true" onanimationiteration={swelled}></span>
       {/if}
     </span>
     <div class="keys" role="group" aria-label="The list of {words.many}">
@@ -187,7 +256,24 @@
     filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent));
   }
 
-  .working .shine {
+  .title-line {
+    container-type: inline-size;
+    position: relative;
+  }
+
+  /* The slow glow: the mark and the line, in time. */
+  .line-shine {
+    position: absolute;
+    inset: -0.5px 0;
+    border-radius: 1px;
+    background: var(--accent);
+    box-shadow:
+      0 0 3px var(--accent),
+      0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+    opacity: 0;
+  }
+
+  .swell.running :is(.shine, .line-shine) {
     animation: swell 1.4s ease-in-out infinite;
   }
 
@@ -197,48 +283,72 @@
     }
   }
 
-  .title-line {
-    container-type: inline-size;
-    position: relative;
-  }
-
-  /* The beat hides the flat line under it, and is cut at the line's ends. */
-  .run {
+  /* The heart monitor. Both layers are the cards' color, so each hides what is
+     under it. The window is wider than the line by the gap at its front, where
+     nothing is drawn. */
+  .monitor {
+    --window: calc(100cqw + var(--gap));
     position: absolute;
     inset: -14px 0 -13px;
     overflow: hidden;
-    visibility: hidden;
   }
 
-  .working .run {
-    visibility: visible;
-  }
-
-  .run svg {
-    display: block;
+  .last,
+  .window {
+    position: absolute;
+    inset: 0;
     background: var(--card);
-    animation: beat 1.8s linear infinite;
-    animation-play-state: paused;
   }
 
-  .working .run svg {
-    animation-play-state: running;
+  .window {
+    right: auto;
+    width: var(--window);
+    overflow: hidden;
+    animation: along var(--sweep) linear both;
   }
 
-  .run path {
+  .ink {
+    position: absolute;
+    inset: 0 var(--gap) 0 0;
+    overflow: hidden;
+  }
+
+  /* It moves back as the window moves on, so it stands still. */
+  .still {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 100cqw;
+    animation: still var(--sweep) linear both;
+  }
+
+  .flat {
+    position: absolute;
+    inset: 14px 0 auto;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  @keyframes along {
+    from {
+      transform: translateX(calc(-1 * var(--window)));
+    }
+  }
+
+  @keyframes still {
+    from {
+      transform: translateX(var(--window));
+    }
+  }
+
+  .monitor svg {
+    display: block;
+  }
+
+  .monitor path {
     fill: none;
     stroke: var(--accent);
     stroke-width: 1.5;
     stroke-linejoin: round;
-  }
-
-  @keyframes beat {
-    from {
-      transform: translateX(-56px);
-    }
-    to {
-      transform: translateX(100cqw);
-    }
   }
 
   /* As wide as its words: the line runs from them to the keys. */
@@ -405,12 +515,16 @@
       transition: none;
     }
 
-    .working .shine {
+    /* Lit and still, for as long as the work lasts. */
+    .list-bar:is(.beat, .swell) :is(.shine, .line-shine) {
       animation: none;
+    }
+
+    .list-bar.working :is(.shine, .line-shine) {
       opacity: 1;
     }
 
-    .run {
+    .monitor {
       display: none;
     }
   }
