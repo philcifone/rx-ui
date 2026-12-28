@@ -50,6 +50,8 @@ describe('carried', () => {
     const v = viewOf(photo, tiltMatrix({ angle: 10, vertical: 0, horizontal: 0 }, 3000, 2000), { x: 0, y: 0, ...photo }, photo);
     expect((carried(rect, v) as { angle?: number }).angle).toBeCloseTo(10, 1);
     expect(carried(words, v)).not.toHaveProperty('angle');
+    // Its gradient too.
+    expect(carried({ ...rect, fill_to: '#161616', turn: 175 }, v).turn).toBe(-175);
   });
 });
 

@@ -15,7 +15,7 @@
 // they never move.
 
 import { letters, type Text } from './letters';
-import { boxOf, type Drawing, type Figure, type Item, type Paper, type Rect, type Size, type Words } from './paper';
+import { boxOf, turnFill, type Drawing, type Figure, type Item, type Paper, type Rect, type Size, type Words } from './paper';
 import type { Pt } from './shapes';
 import { invert, mapPoint, mul, type Mat } from './tilt';
 
@@ -83,15 +83,15 @@ export function carried<T extends Thing>(it: T, v: View): T {
     return { ...it, at: place.map(near) as Pt, size: round(it.size * s), width: round(it.width * s) };
   }
   const line = it.line ? { line: round(Math.min(1, it.line * s)) } : {};
+  const by = (Math.atan2(a[1] - b[0], a[0] + b[1]) * 180) / Math.PI;
   if (it.shape === 'path') {
     const points = it.points.map((p) => p.flatMap((_, i) => (i % 2 ? [] : go(p[i] * v.from.w, p[i + 1] * v.from.h).map((q, j) => near(q / (j ? v.to.h : v.to.w))))));
-    return { ...it, ...line, points };
+    return turnFill<Drawing>({ ...it, ...line, points }, by) as T;
   }
   const { angle: turned = 0, ...rest } = it;
-  const by = (Math.atan2(a[1] - b[0], a[0] + b[1]) * 180) / Math.PI;
   const angle = round(((((turned + by) % 360) + 540) % 360) - 180, 100);
   const size = it.size.map((n) => round(Math.min(4, n * s))) as Pt;
-  return { ...rest, ...line, center: [near(at[0] / v.to.w), near(at[1] / v.to.h)], size, ...(angle ? { angle } : {}) } as T;
+  return turnFill<Drawing>({ ...rest, ...line, center: [near(at[0] / v.to.w), near(at[1] / v.to.h)], size, ...(angle ? { angle } : {}) } as Drawing, by) as T;
 }
 
 // ---------------------------------------------------------------------------

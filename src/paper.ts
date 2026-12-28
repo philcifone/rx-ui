@@ -288,6 +288,14 @@ export function hits(it: Drawing | Words, p: Pt, s: Size, slack: number, lines?:
   return within(slack) && !within(-slack);
 }
 
+/** A figure's gradient turned with it, `by` degrees clockwise. */
+export function turnFill<T extends { fill_to?: string; turn?: number }>(f: T, by: number): T {
+  if (!f.fill_to) return f;
+  const { turn = 0, ...rest } = f;
+  const next = Math.round(((((turn + by) % 360) + 540) % 360) - 180);
+  return { ...rest, ...(next ? { turn: next } : {}) } as T;
+}
+
 /** A new rectangle in the middle of `within` (shares of a `w` x `h` picture). */
 export function newFigure(w: number, h: number, within = { x: 0, y: 0, w: 1, h: 1 }): Figure {
   const side = (0.4 * Math.min(within.w * w, within.h * h)) / Math.max(w, h);

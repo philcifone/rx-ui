@@ -518,6 +518,11 @@
     align-items: center;
   }
 
+  .ends .raised {
+    min-height: 36px;
+    padding: 0 14px;
+  }
+
   .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -34,9 +34,11 @@
 
   button,
   .any {
-    flex: none;
-    width: 30px;
-    height: 30px;
+    /* Smaller where the card is narrow, and round. */
+    flex: 0 1 30px;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
     min-height: 0;
     padding: 0;
     border: 0;
