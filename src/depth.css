@@ -36,6 +36,8 @@
   --well-blur: 5px;
   --track-share: 0.6;
   --field-share: 0.4;
+  /* A tray in a list (GroupPanel), sunk in its floor: how much darker. */
+  --tray-ink: 9%;
 
   /* A photo's tile: light along its top and left, shade in the opposite
      corner, laid over the picture; the same in both themes, as the
@@ -112,6 +114,7 @@
     --raised-foot: 0.27;
     --raised-shadow: 0.54;
     --well-light: 0.18;
+    --tray-ink: 30%;
     --key-rim: 0.075;
     --key-foot: 0.15;
     --key-edge: 0.14;
@@ -138,6 +141,7 @@
   --raised-foot: 0.27;
   --raised-shadow: 0.54;
   --well-light: 0.18;
+  --tray-ink: 30%;
   --key-rim: 0.075;
   --key-foot: 0.15;
   --key-edge: 0.14;
