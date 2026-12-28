@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.12.0 (2026-12-28)
 
 - **The crop screen has a Canvas tab,** if the app has `setCropPaper` (`crophost.ts` says
   the rest): a border round the picture, its print size, and shapes and text on it. Needs
