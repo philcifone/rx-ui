@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.11.0 (2026-12-27)
 
 - **A group is a tray,** sunk in the list with its cards standing in it, in place of the
   green panel. Its switch is the cards' lit key. Its opacity and Add mask are on one line
