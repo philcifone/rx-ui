@@ -27,7 +27,8 @@ export type Sides = [number, number, number, number];
 export type Outline =
   | { shape: 'rect' | 'ellipse'; center: Pt; size: Pt; angle?: number }
   | { shape: 'path'; points: number[][]; loop?: boolean };
-export type Drawing = { kind: 'shape' } & Outline & {
+/** A drawn shape: what a Shape step has, and with the rest an item. */
+export type Figure = Outline & {
     fill?: string;
     /** The far end of a gradient from `fill`, and which way it runs (0 is down). */
     fill_to?: string;
@@ -35,8 +36,8 @@ export type Drawing = { kind: 'shape' } & Outline & {
     /** Its border's width, a share of the longer side. */
     line?: number;
     line_color?: string;
-    off?: boolean;
   };
+export type Drawing = { kind: 'shape'; off?: boolean } & Figure;
 export type Words = { kind: 'text'; color: string; off?: boolean } & Text;
 export type Item = { kind: 'photo' } | Drawing | Words;
 
@@ -285,6 +286,12 @@ export function hits(it: Drawing | Words, p: Pt, s: Size, slack: number, lines?:
   const within = (m: number) => p[0] > b.x - m && p[0] < b.x + b.w + m && p[1] > b.y - m && p[1] < b.y + b.h + m;
   if (it.kind === 'text' || it.fill) return within(slack / 3);
   return within(slack) && !within(-slack);
+}
+
+/** A new rectangle in the middle of `within` (shares of a `w` x `h` picture). */
+export function newFigure(w: number, h: number, within = { x: 0, y: 0, w: 1, h: 1 }): Figure {
+  const side = (0.4 * Math.min(within.w * w, within.h * h)) / Math.max(w, h);
+  return { shape: 'rect', center: [round(within.x + within.w / 2), round(within.y + within.h / 2)], size: [round(side * 1.5, 1e5), round(side, 1e5)], fill: '#d79921' };
 }
 
 const NAMES = { rect: 'Rectangle', ellipse: 'Ellipse', path: 'Shape' };

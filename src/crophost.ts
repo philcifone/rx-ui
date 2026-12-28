@@ -4,8 +4,10 @@
 // pictures. What the screen sets counts from Crop on; Cancel drops it.
 
 import type { Crop } from './crop';
+import type { Inside } from './layers';
 import type { Paper } from './paper';
-import type { Line, Tilt } from './tilt';
+import type { Line, Mat, Tilt } from './tilt';
+import type { Noun } from './words';
 
 export interface CropHost {
   /** `magnifier`: a finger on the frame's edge, or drawing a line, gets one. */
@@ -41,6 +43,9 @@ export interface CropHost {
   readonly cropResult?: boolean;
   setCropResult?(on: boolean): void;
 
+  /** What the app calls a step. */
+  readonly noun?: Noun;
+
   /**
    * The canvas: a border, a print size, shapes and text round and over the
    * picture. An app without it leaves this out, and there is no Canvas tab.
@@ -52,6 +57,23 @@ export interface CropHost {
    *  they were; null when they changed, or until it is there: the picture under
    *  the frame stands in, cut to it. */
   readonly paperPicture?: { url: string } | null;
+  /**
+   * The steps the picture is made of, in the order they run, so that the Canvas
+   * tab lists the shapes and texts among them (layers.ts). An app without them has
+   * only what is on the canvas there.
+   */
+  readonly cropSteps?: Inside[];
+  /**
+   * The shapes and texts among the steps, as they are now: changed, in another
+   * order, taken out, or new (an id never seen). The other steps come back as they
+   * were, in their order. An id that comes back after it was gone is the step it
+   * was, mask and all. `done` false while a finger is still down. The app makes
+   * `paperPicture` again, and drops it all on Cancel.
+   */
+  setCropSteps?(steps: Inside[], done: boolean): void;
+  /** What the tilts do to what the steps have placed on the photo, in its pixels;
+   *  `cropTilt` without it. */
+  readonly stepTilt?: Mat;
   /** How large that picture is, in its own pixels, with the crop as it is now. */
   readonly paperSize?: { w: number; h: number } | null;
   /** Inches or centimeters, remembered by the app. */

@@ -14,8 +14,10 @@
     /** The stage's size. */
     stage: { w: number; h: number };
     side: 'under' | 'over';
+    /** Nearly out of the way: something under it is being worked on. */
+    faded?: boolean;
   }
-  let { paper, photo, stage, side }: Props = $props();
+  let { paper, photo, stage, side, faded = false }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement>();
   const dpr = window.devicePixelRatio || 1;
@@ -37,7 +39,7 @@
   });
 </script>
 
-<canvas bind:this={canvas} aria-hidden="true"></canvas>
+<canvas class={{ faded }} bind:this={canvas} aria-hidden="true"></canvas>
 
 <style>
   canvas {
@@ -47,5 +49,10 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  .faded {
+    opacity: 0.2;
   }
 </style>

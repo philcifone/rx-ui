@@ -31,6 +31,7 @@
   import CanvasStage from './CanvasStage.svelte';
   import CanvasTray from './CanvasTray.svelte';
   import ConfirmKeys from './ConfirmKeys.svelte';
+  import { viewOf, type Layers } from './layers';
   import { noPaper, type Paper } from './paper';
   import XMark from './XMark.svelte';
 
@@ -279,7 +280,7 @@
     item = arm = null;
     lifted = false;
     // With no border there is nothing else to do yet.
-    sizing = m === 'canvas' && paper.border.every((b) => !b) && !paper.inches && (paper.item ?? []).length < 2;
+    sizing = m === 'canvas' && paper.border.every((b) => !b) && !paper.inches && (paper.item ?? []).length < 2 && !layers.steps.some((s) => s.it);
   }
 
   const hint = $derived(
@@ -345,10 +346,29 @@
   const unit = $derived(host.paperUnit ?? 'in');
   let sizing = $state(false);
   let frameRatio = $state<'even' | [number, number] | null>(null);
-  let item = $state<number | null>(null);
+  /** The shape or text in hand. */
+  let item = $state<string | null>(null);
   let arm = $state<'rect' | 'ellipse' | 'loop' | null>(null);
   let lifted = $state(false);
   const setPaper = (p: Paper) => host.setCropPaper?.(p);
+  /** What is on the canvas and what is in the photo, one list to the parts here. */
+  const layers = $derived<Layers>({ paper, steps: host.cropSteps ?? [] });
+  const view = $derived(
+    host.setCropSteps && host.cropSize && host.cropping ? viewOf({ w: W, h: H }, host.stepTilt ?? tiltMatrix(host.cropTilt, W, H), cropRect(host.cropping.rect, W, H), bare) : null,
+  );
+  function setLayers(l: Layers, done: boolean) {
+    if (l.paper !== paper) setPaper(l.paper);
+    if (l.steps !== layers.steps || (done && l.steps.some((s) => s.it))) host.setCropSteps?.(l.steps, done);
+  }
+  /** Said on the stage for a moment. */
+  let told = $state('');
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  function tell(what: string) {
+    told = what;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => (told = ''), 3500);
+  }
+  $effect(() => () => clearTimeout(quiet));
   /** The list stands beside the stage where there is room, and on a phone held
    *  sideways, where under it the picture would have none. */
   let wide = $state(0);
@@ -456,7 +476,7 @@
 {/snippet}
 
 {#snippet tray()}
-  <CanvasTray {paper} photo={bare} onpaper={setPaper} bind:open={item} bind:arm bind:lifted disabled={sizing} />
+  <CanvasTray {layers} {view} photo={bare} onlayers={setLayers} ontell={tell} noun={host.noun} bind:open={item} bind:arm bind:lifted disabled={sizing} />
 {/snippet}
 
 {#snippet kept(at: { w: number; h: number })}
@@ -478,7 +498,7 @@
     <div class="room" bind:clientWidth={aw} bind:clientHeight={ah}>
       {#if mode === 'canvas'}
         {#if host.cropSize}
-          <CanvasStage {paper} photo={bare} onpaper={setPaper} {sizing} ratio={frameRatio} bind:open={item} bind:arm {lifted} {unit}>
+          <CanvasStage {layers} {view} photo={bare} onlayers={setLayers} note={told} ontell={tell} {sizing} ratio={frameRatio} bind:open={item} bind:arm {lifted} {unit}>
             {#snippet children(at)}{@render kept(at)}{/snippet}
           </CanvasStage>
         {/if}

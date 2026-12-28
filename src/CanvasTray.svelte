@@ -1,8 +1,13 @@
 <script lang="ts">
-  // What is on a canvas, from the top down: the picture is one of the rows, so
-  // what lies under it is under its row. A row is dragged by its grip, its LED
-  // shows or hides it, and a tap on its name opens its settings. The picture's LED
-  // only lifts it off for a look: a file always has it.
+  // Shapes and text, from the top down, on the canvas and in the photo: one list
+  // (layers.ts). The photo is one of the rows, so what lies under it is under its
+  // row, and it opens to show what is in it, with the app's other steps as names
+  // between: to show what changes what, and nothing to press.
+  //
+  // A row is dragged by its grip, into the photo and out of it too; its LED shows or
+  // hides it, and a tap on its name opens its settings. The picture's LED only lifts
+  // it off for a look: a file always has it.
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Circle from '@lucide/svelte/icons/circle';
   import FileIcon from '@lucide/svelte/icons/file';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -11,35 +16,55 @@
   import Square from '@lucide/svelte/icons/square';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Type from '@lucide/svelte/icons/type';
+  import { untrack } from 'svelte';
+  import { EdgeScroll } from './edgescroll';
   import { tip } from './hold';
+  import { changed, copied, hangs, isInside, itemKey, overPhoto, put, runName, runsOf, stepKey, thingAt, type Layers, type Spot, type Thing, type View } from './layers';
   import { newText } from './letters';
   import { ifLost } from './letgo';
-  import { itemName, paperShares, type Drawing, type Item, type Paper, type Size, type Words } from './paper';
-  import SliderRow from './SliderRow.svelte';
-  import { SLIDER_STEPS } from './slider';
+  import { itemName, paperShares, type Item, type Size } from './paper';
+  import ShapeCard from './ShapeCard.svelte';
   import Swatches from './Swatches.svelte';
   import TextCard from './TextCard.svelte';
+  import { STEPS, type Noun } from './words';
 
   type Arm = 'rect' | 'ellipse' | 'loop';
   interface Props {
-    paper: Paper;
+    layers: Layers;
     photo: Size;
-    onpaper: (p: Paper) => void;
-    open: number | null;
+    /** From the photo the steps run on to the finished one. Without it nothing can
+     *  be moved into the photo or out of it. */
+    view: View | null;
+    /** A change; `done` false while a finger is still down. */
+    onlayers: (l: Layers, done: boolean) => void;
+    /** Something to say, on the stage. */
+    ontell: (what: string) => void;
+    /** The row in hand, by its key. */
+    open: string | null;
     arm: Arm | null;
     lifted: boolean;
+    /** What the app calls a step. */
+    noun?: Noun;
     /** The size is being set: this waits. */
     disabled?: boolean;
   }
-  let { paper, photo, onpaper, open = $bindable(), arm = $bindable(), lifted = $bindable(), disabled = false }: Props = $props();
+  let { layers, photo, view, onlayers, ontell, open = $bindable(), arm = $bindable(), lifted = $bindable(), noun = STEPS, disabled = false }: Props = $props();
 
+  const paper = $derived(layers.paper);
   const items = $derived(paper.item ?? []);
   /** From the top down, each with its place in the paper's own list. */
   const rows = $derived(items.map((it, i) => ({ it, i })).reverse());
+  const within = $derived(layers.steps.filter((s) => s.it).length);
+  /** The step a run breaks over while a row is dragged (`runsOf`). */
+  let cut = $state<string>();
+  const runs = $derived(runsOf(layers.steps, cut));
+  let unfolded = $state(untrack(() => within > 0));
   let background = $state(false);
-  // One card is open at a time, this one too.
+  // One card is open at a time, this one too; what is picked on the picture is shown.
   $effect(() => {
-    if (open !== null) background = false;
+    if (open === null) return;
+    background = false;
+    if (isInside(open)) unfolded = true;
   });
 
   const SHAPES: { id: Arm; name: string; Icon: typeof Square }[] = [
@@ -48,67 +73,115 @@
     { id: 'loop', name: 'Loop', Icon: Lasso },
   ];
   const iconOf = (it: Item) => (it.kind === 'photo' ? ImageIcon : it.kind === 'text' ? Type : it.shape === 'rect' ? Square : it.shape === 'ellipse' ? Circle : Lasso);
+  const freshId = () => `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
   function addText() {
     arm = null;
-    const it: Words = { kind: 'text', color: '#161616', ...newText('Text', photo.w, photo.h, paperShares(paper.border, photo)) };
-    const top = items.length;
-    onpaper({ ...paper, item: [...items, it] });
-    open = top;
+    const it: Thing = { kind: 'text', color: '#161616', ...newText('Text', photo.w, photo.h, paperShares(paper.border, photo)) };
+    onlayers({ ...layers, paper: { ...paper, item: [...items, it] } }, true);
+    open = itemKey(items.length);
   }
-  const change = (i: number, patch: object) => onpaper({ ...paper, item: items.map((it, k) => (k === i ? ({ ...it, ...patch } as Item) : it)) });
-  function drop(i: number) {
-    onpaper({ ...paper, item: items.filter((_, k) => k !== i) });
+  const change = (key: string, it: Thing, done = true) => onlayers(changed(layers, key, it), done);
+  function drop(key: string) {
+    onlayers(changed(layers, key, null), true);
     open = null;
   }
-
-  // A shape's fill: none, a color, or one that runs into another.
-  type Fill = 'none' | 'color' | 'gradient';
-  const FILLS: { id: Fill; name: string }[] = [
-    { id: 'none', name: 'No fill' },
-    { id: 'color', name: 'Color' },
-    { id: 'gradient', name: 'Gradient' },
-  ];
-  const fillOf = (it: Drawing): Fill => (!it.fill ? 'none' : it.fill_to ? 'gradient' : 'color');
-  function setFill(i: number, it: Drawing, to: Fill) {
-    const fill = to === 'none' ? undefined : (it.fill ?? '#d79921');
-    // With neither, there would be nothing to see.
-    const line = to === 'none' && !it.line ? { line: 0.004, line_color: it.line_color ?? '#161616' } : {};
-    change(i, { fill, fill_to: to === 'gradient' ? (it.fill_to ?? '#b23a2e') : undefined, turn: to === 'gradient' ? it.turn : undefined, ...line });
+  function another(key: string) {
+    const next = copied(layers, key, freshId());
+    onlayers(next.layers, true);
+    open = next.key;
   }
-  // Its border: finer steps where it is thin.
-  const THICK = 0.1;
-  const lineAt = (pos: number) => Math.round(THICK * (pos / SLIDER_STEPS) ** 2 * 1e5) / 1e5;
-  const lineText = (v: number) => (v * 100).toFixed(1);
+
+  /** Said when a thing changes places: what that means for it. */
+  function tellMoved(it: Thing, inside: boolean, masked = false) {
+    if (inside) ontell(view && hangs(it, view.from) ? `In the photo: it ends at the edge, and ${noun.many} over it change it` : `In the photo: ${noun.many} over it change it`);
+    else ontell(masked ? 'On the canvas: whole, without its mask and opacity' : `On the canvas: whole, and no ${noun.one} changes it`);
+  }
+
+  function place(key: string, inside: boolean) {
+    if (isInside(key) === inside) return;
+    const next = put(layers, key, overPhoto(layers, inside), view, freshId());
+    const it = thingAt(next.layers, next.key);
+    if (next.key === key || !it) return;
+    const masked = layers.steps.find((s) => stepKey(s.id) === key)?.masked;
+    onlayers(next.layers, true);
+    open = next.key;
+    tellMoved(it, inside, masked);
+  }
 
   // ---------------------------------------------------------------------
-  // Dragging a row over or under another, by its grip.
+  // Dragging a row by its grip: over or under another, into the photo or out.
+
   let list: HTMLElement;
-  let held = $state<number | null>(null);
-  function lift(e: PointerEvent, from: number) {
-    if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  let held = $state<string | null>(null);
+
+  function lift(e: PointerEvent, from: string) {
+    if (disabled || held !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
+    // The row is made anew when it goes into the photo or out: the list, which
+    // stays, takes the finger.
+    list.setPointerCapture(e.pointerId);
     open = null;
     held = from;
-    const was = $state.snapshot(paper) as Paper;
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId || held === null) return;
-      for (const row of list.querySelectorAll<HTMLElement>('[data-row]')) {
-        const to = Number(row.dataset.row);
-        const b = row.getBoundingClientRect();
-        if (to === held || ev.clientY < b.top || ev.clientY > b.bottom) continue;
-        // Past its middle, so nothing swaps back and forth.
-        const mid = b.top + b.height / 2;
-        if (to < held ? ev.clientY < mid : ev.clientY > mid) return;
-        const next = [...items];
-        next.splice(to, 0, ...next.splice(held, 1));
-        held = to;
-        return onpaper({ ...paper, item: next });
+    const isPhoto = items[Number(from)]?.kind === 'photo';
+    if (isPhoto) unfolded = false;
+    // Each place is worked out from how it was: a way there and back loses nothing.
+    const was = $state.snapshot(layers) as Layers;
+    const mine = was.steps.findIndex((s) => stepKey(s.id) === from);
+    if (mine > 0) cut = was.steps[mine - 1].id;
+    const id = mine < 0 ? freshId() : was.steps[mine].id;
+    const pane = list.closest<HTMLElement>('.scroll-well');
+    const edge = new EdgeScroll();
+    let [y, raf, last] = [e.clientY, 0, ''];
+
+    const box = (key: string) => list.querySelector(`[data-row="${CSS.escape(key)}"]`)?.getBoundingClientRect();
+    const past = (r: DOMRect | undefined) => !!r && y > r.top + r.height / 2;
+
+    /** Where a row at `y` goes. */
+    function spot(): Spot | null {
+      const photoBox = list.querySelector('[data-photo]')?.getBoundingClientRect();
+      const inPhoto = !isPhoto && view && past(box('photo')) && photoBox && y < photoBox.bottom - 4;
+      if (inPhoto) {
+        if (!unfolded) {
+          unfolded = true; // its rows are there by the next frame
+          return null;
+        }
+        const others = runsOf(layers.steps.filter((s) => stepKey(s.id) !== held), cut);
+        const seen = others.filter((r) => box(rowOf(r)));
+        const next = seen.find((r) => !past(box(rowOf(r))));
+        // Under so many of them: over the rest, which are first in the list.
+        const at = next ? others.slice(others.indexOf(next)).flat().length : 0;
+        return { inside: true, at };
       }
+      const others = rows.filter((r) => itemKey(r.i) !== held);
+      const above = others.filter((r) => (r.it.kind === 'photo' ? !!photoBox && y > photoBox.bottom - 4 : past(box(itemKey(r.i))))).length;
+      return { inside: false, at: others.length - above };
+    }
+
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      if (pane) edge.step(pane, y);
+      const to = spot();
+      const now = to && `${to.inside} ${to.at}`;
+      if (!to || now === last) return;
+      last = now!;
+      const next = put(was, from, to, view, id);
+      if (next.key === held && JSON.stringify(next.layers) === JSON.stringify(layers)) return;
+      const crossed = held !== null && isInside(held) !== isInside(next.key);
+      held = next.key;
+      onlayers(next.layers, false);
+      const it = thingAt(next.layers, next.key);
+      if (crossed && it) tellMoved(it, to.inside, mine >= 0 && was.steps[mine].masked);
+    }
+
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId === e.pointerId) y = ev.clientY;
     };
-    const end = (put: boolean) => {
-      if (put) onpaper(was);
+    const end = (back: boolean) => {
+      cancelAnimationFrame(raf);
+      onlayers(back ? was : layers, true);
       held = null;
+      cut = undefined;
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', gone);
@@ -120,32 +193,47 @@
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', gone);
+    raf = requestAnimationFrame(frame);
   }
+
+  /** What a run's row is called in the page: a thing by its key, others by theirs. */
+  const rowOf = (run: { id: string; it?: Thing }[]) => (run[0].it ? stepKey(run[0].id) : `run:${run[0].id}`);
 </script>
 
-{#snippet shape(it: Drawing, i: number)}
-  {const fill = $derived(fillOf(it))}
-  <div class="segmented" role="radiogroup" aria-label="Fill">
-    {#each FILLS as f (f.id)}
-      <button role="radio" aria-checked={fill === f.id} class={{ on: fill === f.id }} onclick={() => setFill(i, it, f.id)}>{f.name}</button>
-    {/each}
+{#snippet thing(it: Thing, key: string)}
+  {const Icon = $derived(iconOf(it))}
+  {const name = $derived(itemName(it))}
+  {const mine = $derived(open === key)}
+  {const inside = $derived(isInside(key))}
+  <div class={['item', { hid: it.off, held: held === key }]} data-row={key}>
+    <div class="head">
+      <span class="grip" onpointerdown={(e) => lift(e, key)} role="presentation" title="Drag over or under"><GripVertical size={18} strokeWidth={1.75} /></span>
+      <button class="name" onclick={() => (open = mine ? null : key)} aria-expanded={mine}><Icon size={18} strokeWidth={1.75} /><span>{name}</span></button>
+      <button class={['raised hk', { lit: !it.off }]} role="switch" aria-checked={!it.off} aria-label="Show {name}" title="Show it" onclick={() => change(key, { ...it, off: it.off ? undefined : true })}><i class="led"></i></button>
+    </div>
+    {#if mine}
+      <div class="body">
+        {#if it.kind === 'text'}
+          <TextCard text={it} color={it.color} onchange={(patch, done) => change(key, { ...it, ...patch }, done)} />
+        {:else}
+          <ShapeCard shape={it} onchange={(next, done) => change(key, next, done)} />
+        {/if}
+        {#if view}
+          <div class="where">
+            <div class="segmented" role="radiogroup" aria-label="Where it is">
+              <button role="radio" aria-checked={inside} class={{ on: inside }} onclick={() => place(key, true)}>In the photo</button>
+              <button role="radio" aria-checked={!inside} class={{ on: !inside }} onclick={() => place(key, false)}>On the canvas</button>
+            </div>
+            <p class="dim">{inside ? `${noun.many[0].toUpperCase()}${noun.many.slice(1)} over it change it, and it ends at the photo's edge.` : 'Stays clean, and can lie over the border.'}</p>
+          </div>
+        {/if}
+        <div class="ends">
+          <button class="raised" onclick={() => another(key)}>Duplicate</button>
+          <button class="icon danger" onclick={() => drop(key)} title="Delete" aria-label="Delete {name}" {@attach tip}><Trash2 size={18} strokeWidth={1.75} /></button>
+        </div>
+      </div>
+    {/if}
   </div>
-  {#if it.fill}<Swatches value={it.fill} label="Color" onpick={(fill) => change(i, { fill })} />{/if}
-  {#if it.fill_to}
-    <Swatches value={it.fill_to} label="The far color" onpick={(fill_to) => change(i, { fill_to })} />
-    <SliderRow name="Direction" pos={(it.turn ?? 0) + 180} max={360} defaultPos={180} middle value="{it.turn ?? 0}°" chars={5} rest={!it.turn} oninput={(p) => change(i, { turn: p - 180 || undefined })} onreset={() => change(i, { turn: undefined })} />
-  {/if}
-  <SliderRow
-    name="Border"
-    pos={Math.round(Math.sqrt((it.line ?? 0) / THICK) * SLIDER_STEPS)}
-    max={SLIDER_STEPS}
-    value={lineText(it.line ?? 0)}
-    chars={4}
-    rest={!it.line}
-    at={(p) => lineText(lineAt(p))}
-    oninput={(p) => change(i, lineAt(p) ? { line: lineAt(p), line_color: it.line_color ?? '#161616' } : { line: undefined, line_color: undefined })}
-  />
-  {#if it.line && it.line_color}<Swatches value={it.line_color} label="The border's color" onpick={(line_color) => change(i, { line_color })} />{/if}
 {/snippet}
 
 <div class={['tray', { disabled }]} inert={disabled} bind:this={list}>
@@ -156,31 +244,36 @@
     {/each}
     <button class="raised glow" onclick={addText} title="Text" aria-label="Text" {@attach tip}><Type size={19} strokeWidth={1.75} /></button>
   </div>
-  {#each rows.map((r) => ({ ...r, Icon: iconOf(r.it), name: itemName(r.it), mine: r.i === open && r.it.kind !== 'photo', shown: r.it.kind === 'photo' ? !lifted : !r.it.off })) as { it, i, Icon, name, mine, shown } (i)}
-    <div class={['item', { hid: !shown, held: held === i }]} data-row={i}>
-      <div class="head">
-        <span class="grip" onpointerdown={(e) => lift(e, i)} role="presentation" title="Drag over or under"><GripVertical size={18} strokeWidth={1.75} /></span>
-        <button class="name" onclick={() => (open = mine || it.kind === 'photo' ? null : i)} aria-expanded={it.kind === 'photo' ? undefined : mine}>
-          <Icon size={18} strokeWidth={1.75} /><span>{name}</span>
-        </button>
-        {#if mine}
-          <button class="icon danger" onclick={() => drop(i)} title="Delete" aria-label="Delete {name}" {@attach tip}><Trash2 size={18} strokeWidth={1.75} /></button>
+  {#each rows as { it, i } (i)}
+    {#if it.kind !== 'photo'}
+      {@render thing(it, itemKey(i))}
+    {:else}
+      <div class={['item', { hid: lifted, held: held === itemKey(i), into: held !== null && isInside(held) }]} data-photo>
+        <div class="head" data-row="photo">
+          <span class="grip" onpointerdown={(e) => lift(e, itemKey(i))} role="presentation" title="Drag over or under"><GripVertical size={18} strokeWidth={1.75} /></span>
+          <button class="name" onclick={() => (unfolded = !unfolded)} aria-expanded={view ? unfolded : undefined}>
+            <ImageIcon size={18} strokeWidth={1.75} /><span>Photo</span>{#if within}<span class="count">{within} inside</span>{/if}
+          </button>
+          {#if view}
+            <button class="fold" onclick={() => (unfolded = !unfolded)} aria-expanded={unfolded} aria-label="What is in the photo"><ChevronDown size={18} strokeWidth={1.75} /></button>
+          {/if}
+          <button class={['raised hk', { lit: !lifted }]} role="switch" aria-checked={!lifted} aria-label="Show Photo" title="Lift the photo off for a look. Files always have it." onclick={() => (lifted = !lifted)}><i class="led"></i></button>
+        </div>
+        {#if view && unfolded}
+          <div class="inside">
+            {#each runs as run (rowOf(run))}
+              {const name = $derived(runName(run))}
+              {#if run[0].it}
+                {@render thing(run[0].it, stepKey(run[0].id))}
+              {:else if name}
+                <div class="run" data-row={rowOf(run)}>{name}</div>
+              {/if}
+            {/each}
+            {#if !within}<p class="none-yet dim">Drag text or a shape in here.</p>{/if}
+          </div>
         {/if}
-        <button
-          class={['raised hk', { lit: shown }]}
-          role="switch"
-          aria-checked={shown}
-          aria-label="Show {name}"
-          title={it.kind === 'photo' ? 'Lift the photo off for a look. Files always have it.' : 'Show it'}
-          onclick={() => (it.kind === 'photo' ? (lifted = !lifted) : change(i, { off: it.off ? undefined : true }))}><i class="led"></i></button
-        >
       </div>
-      {#if mine && it.kind === 'text'}
-        <div class="body"><TextCard text={it} color={it.color} onchange={(patch) => change(i, patch)} /></div>
-      {:else if mine && it.kind === 'shape'}
-        <div class="body">{@render shape(it, i)}</div>
-      {/if}
-    </div>
+    {/if}
   {/each}
   <div class="item">
     <div class="head">
@@ -196,7 +289,7 @@
       <span class="dot" style:background={paper.color}></span>
     </div>
     {#if background}
-      <div class="body"><Swatches value={paper.color} label="Background" onpick={(color) => onpaper({ ...paper, color })} /></div>
+      <div class="body"><Swatches value={paper.color} label="Background" onpick={(color, done) => onlayers({ ...layers, paper: { ...paper, color } }, done)} /></div>
     {/if}
   </div>
 </div>
@@ -338,6 +431,91 @@
     margin-right: 7px;
     border-radius: 50%;
     box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.55);
+  }
+
+  /* The photo's own list, in its card. */
+  .into {
+    outline: 2.5px solid var(--accent);
+  }
+
+  .count {
+    flex: none;
+    color: var(--fg-dim);
+    font-family: var(--font, inherit);
+    font-size: 0.85rem;
+  }
+
+  .fold {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+  }
+
+  .fold :global(svg) {
+    transition: rotate 0.15s;
+  }
+
+  .fold[aria-expanded='true'] :global(svg) {
+    rotate: 180deg;
+  }
+
+  .inside {
+    margin: 0 8px 0 20px;
+    padding-bottom: 1px;
+  }
+
+  .inside .item {
+    margin-bottom: 8px;
+  }
+
+  .none-yet {
+    margin: 0;
+    padding: 2px 2px 12px;
+    font-size: 0.88rem;
+  }
+
+  /* Other steps, between what they are over and what they are under. */
+  .run {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 26px;
+    margin: 0 4px 8px;
+    color: var(--fg-dim);
+    font-size: 0.85rem;
+  }
+
+  .run::before,
+  .run::after {
+    content: '';
+    flex: 1;
+    border-top: var(--hairline);
+  }
+
+  .run::before {
+    flex: 0 0 12px;
+  }
+
+  .where {
+    display: grid;
+    gap: 6px;
+  }
+
+  .where p {
+    margin: 0;
+    font-size: 0.84rem;
+  }
+
+  .ends {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
 
   .body {

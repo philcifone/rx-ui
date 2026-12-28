@@ -1,26 +1,28 @@
 <script lang="ts">
-  // A text on the picture, while its card is open: a drag on it moves it, and the
-  // handle at its right makes it wider. Only the box is drawn here: the letters are
-  // in the picture, which the app renders again as they move.
-  // It takes only what lands on the box or its handle; the rest is the stage's.
-  import { letters, type Text } from './letters';
-  import { boxOf, moved, resized, type Rect, type Words } from './paper';
+  // A text or a shape in the picture, while its step's card is open: a drag on it
+  // moves it, and its handle makes a text wider and a shape larger. Only the box is
+  // drawn here: the thing itself is in the picture, which the app renders again as
+  // it moves. It takes only what lands on the box or its handle; the rest is the
+  // stage's.
+  import type { Thing } from './layers';
+  import { letters } from './letters';
+  import { boxOf, hits, moved, resized, type Rect } from './paper';
   import type { Pt } from './shapes';
 
   interface Props {
-    text: Text;
-    /** The whole photo on the stage, which the text's places are shares of. */
+    it: Thing;
+    /** The whole photo on the stage, which its places are shares of. */
     rect: Rect;
     /** A change; `done` when the finger lifts. */
-    onchange: (patch: Partial<Text>, done: boolean) => void;
+    onchange: (it: Thing, done: boolean) => void;
   }
-  let { text, rect, onchange }: Props = $props();
+  let { it, rect, onchange }: Props = $props();
 
-  const words = $derived<Words>({ kind: 'text', color: '', ...text });
-  const box = $derived(boxOf(words, rect, letters.near(text)?.height));
-  const handle = $derived<Pt>([box.x + box.w, box.y + box.h / 2]);
+  const linesOf = (t: Thing) => (t.kind === 'text' ? letters.near(t)?.height : undefined);
+  const box = $derived(boxOf(it, rect, linesOf(it)));
+  const handle = $derived<Pt>([box.x + box.w, it.kind === 'text' ? box.y + box.h / 2 : box.y + box.h]);
   let root: SVGSVGElement;
-  let drag: { size: boolean; start: Pt; it: Words; moved: boolean } | null = null;
+  let drag: { size: boolean; start: Pt; it: Thing; moved: boolean } | null = null;
   let guide = $state({ x: false, y: false });
 
   const place = (e: PointerEvent): Pt => {
@@ -34,9 +36,8 @@
     const p = place(e);
     const slack = e.pointerType === 'mouse' ? 12 : 22;
     const size = Math.hypot(p[0] - handle[0], p[1] - handle[1]) < slack;
-    const m = slack / 3;
-    if (!size && !(p[0] > box.x - m && p[0] < box.x + box.w + m && p[1] > box.y - m && p[1] < box.y + box.h + m)) return false;
-    drag = { size, start: p, it: $state.snapshot(words) as Words, moved: false };
+    if (!size && !hits(it, p, rect, slack, linesOf(it))) return false;
+    drag = { size, start: p, it: $state.snapshot(it) as Thing, moved: false };
     return true;
   }
 
@@ -46,18 +47,18 @@
     const [dx, dy] = [p[0] - drag.start[0], p[1] - drag.start[1]];
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag.moved = true;
-    if (drag.size) return onchange({ width: resized(drag.it, dx, dy, rect).width }, false);
+    if (drag.size) return onchange(resized(drag.it, dx, dy, rect), false);
     // The middle of the photo holds it a little.
     let next = moved(drag.it, dx, dy, rect);
-    const b = boxOf(next, rect, letters.near(text)?.height);
+    const b = boxOf(next, rect, linesOf(next));
     const [ox, oy] = [rect.w / 2 - b.x - b.w / 2, rect.h / 2 - b.y - b.h / 2];
     guide = { x: Math.abs(ox) < 7, y: Math.abs(oy) < 7 };
     if (guide.x || guide.y) next = moved(next, guide.x ? ox : 0, guide.y ? oy : 0, rect);
-    onchange({ at: next.at }, false);
+    onchange(next, false);
   }
 
   export function up(): void {
-    if (drag?.moved) onchange({}, true);
+    if (drag?.moved) onchange(it, true);
     drag = null;
     guide = { x: false, y: false };
   }
@@ -66,7 +67,7 @@
 
   /** Not meant: a second finger came down, or the system took it. */
   export function cancel(): void {
-    if (drag?.moved) onchange({ at: drag.it.at, width: drag.it.width }, false);
+    if (drag?.moved) onchange(drag.it, false);
     drag = null;
     guide = { x: false, y: false };
   }

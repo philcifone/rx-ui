@@ -8,31 +8,46 @@
   // Otherwise the frame has no handles and cannot be moved: a tap picks an item, a
   // drag moves it, its handle makes it wider or larger, and a pinch looks closer
   // (tapped twice, all of it shows again). With a shape armed, a drag draws it.
+  //
+  // What is in the photo is picked and moved here too (layers.ts), but not drawn:
+  // it is in the picture, which the app renders again. Its box shows whole, past
+  // the photo's edge, where the photo cuts it.
   import type { Snippet } from 'svelte';
+  import { backOf, carried, changed, hangs, isInside, itemKey, stepKey, thingAt, type Layers, type Thing, type View } from './layers';
   import { letters } from './letters';
-  import { boxOf, drawnShape, evened, hits, inchText, inchesOf, moved, paperRect, placed, printDpi, pulled, resized, shaped, type Drawing, type Paper, type Rect, type Side, type Size, type Words } from './paper';
+  import { boxOf, drawnShape, evened, hits, inchText, inchesOf, moved, paperRect, placed, printDpi, pulled, resized, shaped, type Paper, type Rect, type Side, type Size } from './paper';
   import PaperLayer from './PaperLayer.svelte';
   import type { Pt } from './shapes';
 
   interface Props {
-    paper: Paper;
+    layers: Layers;
+    /** From the photo the steps run on to the finished one; null when nothing in
+     *  it can be moved here. */
+    view: View | null;
     /** The picture in its own pixels, as it is without the paper. */
     photo: Size;
     /** The picture, to fill the box it is given. */
     children: Snippet<[Rect]>;
-    onpaper: (p: Paper) => void;
+    /** A change; `done` false while a finger is still down. */
+    onlayers: (l: Layers, done: boolean) => void;
     sizing: boolean;
     /** The ratio the frame keeps while it is pulled. */
     ratio: 'even' | [number, number] | null;
-    /** The item in hand, by its place in the paper's list. */
-    open: number | null;
+    /** The thing in hand, by its key. */
+    open: string | null;
     /** The shape to be drawn next. */
     arm: 'rect' | 'ellipse' | 'loop' | null;
     /** The picture is lifted off, to see what is under it. */
     lifted: boolean;
     unit: 'in' | 'cm';
+    /** Something said elsewhere, to show here. */
+    note?: string;
+    ontell: (what: string) => void;
   }
-  let { paper, photo, children, onpaper, sizing, ratio, open = $bindable(), arm = $bindable(), lifted, unit }: Props = $props();
+  let { layers, view: way, photo, children, onlayers, sizing, ratio, open = $bindable(), arm = $bindable(), lifted, unit, note = '', ontell }: Props = $props();
+
+  const paper = $derived(layers.paper);
+  const onpaper = (p: Paper) => onlayers({ ...layers, paper: p }, false);
 
   let sw = $state(0);
   let sh = $state(0);
@@ -53,12 +68,22 @@
   });
   const frame = $derived(paperRect(paper.border, at));
   const items = $derived(paper.item ?? []);
-  type Any = Drawing | Words;
-  const inHand = $derived(open === null || sizing ? null : (items[open] ?? null));
-  const linesOf = (it: Any) => (it.kind === 'text' ? letters.near(it)?.height : undefined);
-  const boxed = $derived(inHand && inHand.kind !== 'photo' && !inHand.off ? boxOf(inHand, at, linesOf(inHand)) : null);
+  /** A thing as it lies on the finished picture, wherever it is kept. */
+  const seen = (key: string, it: Thing) => (way && isInside(key) ? carried(it, way) : it);
+  /** Everything there is, from the top down. */
+  const things = $derived.by(() => {
+    const on = items.map((it, i) => ({ key: itemKey(i), it, under: i < items.findIndex((p) => p.kind === 'photo') })).reverse();
+    const inside = way ? layers.steps.map((s) => ({ key: stepKey(s.id), it: s.it, under: false })).reverse() : [];
+    return [...on.filter((t) => !t.under), ...inside, ...on.filter((t) => t.under)].filter((t): t is { key: string; it: Thing; under: boolean } => !!t.it && t.it.kind !== 'photo' && !t.it.off);
+  });
+  const inHand = $derived.by(() => {
+    const it = open === null || sizing ? null : thingAt(layers, open);
+    return it && !it.off ? seen(open!, it) : null;
+  });
+  const linesOf = (it: Thing) => (it.kind === 'text' ? letters.near(it)?.height : undefined);
+  const boxed = $derived(inHand ? boxOf(inHand, at, linesOf(inHand)) : null);
   /** Where the item's handle is, on the picture. */
-  const handle = (b: Rect, it: Any): Pt => [b.x + b.w, it.kind === 'text' ? b.y + b.h / 2 : b.y + b.h];
+  const handle = (b: Rect, it: Thing): Pt => [b.x + b.w, it.kind === 'text' ? b.y + b.h / 2 : b.y + b.h];
 
   let guide = $state({ x: false, y: false });
   /** What a drag is doing, in words. */
@@ -67,19 +92,22 @@
     const s = inchesOf(p, photo);
     say = `${inchText(s.w, unit)} x ${inchText(s.h, unit)} ${unit}, ${Math.round(printDpi(p, photo))} dpi`;
   };
-  const label = $derived(say || (arm ? (arm === 'loop' ? 'Draw round it' : 'Drag to draw it') : ''));
+  const label = $derived(say || (arm ? (arm === 'loop' ? 'Draw round it' : 'Drag to draw it') : note));
 
-  function setItem(i: number, it: Any) {
-    onpaper({ ...paper, item: items.map((was, k) => (k === i ? it : was)) });
+  /** Set a thing as it lies on the finished picture. */
+  function setThing(key: string, it: Thing, done = false) {
+    const back = isInside(key) && way ? backOf(way) : null;
+    if (isInside(key) && !back) return;
+    onlayers(changed(layers, key, back ? carried(it, back) : it), done);
   }
 
   // ---------------------------------------------------------------------
   // Fingers
 
   const down = new Map<number, Pt>();
-  type Was = { paper: Paper; at: Rect; start: Pt; moved: boolean };
+  type Was = { layers: Layers; paper: Paper; at: Rect; start: Pt; moved: boolean };
   let drag:
-    | (Was & ({ kind: 'side'; sides: Side[] } | { kind: 'slide' } | { kind: 'pan'; view: typeof view } | { kind: 'draw'; line: Pt[] } | { kind: 'item' | 'size'; index: number; it: Any }))
+    | (Was & ({ kind: 'side'; sides: Side[] } | { kind: 'slide' } | { kind: 'pan'; view: typeof view } | { kind: 'draw'; line: Pt[] } | { kind: 'item' | 'size'; key: string; it: Thing; out: boolean }))
     | null = null;
   let pinch: { paper: Paper; frame: Rect; view: typeof view; apart: number; mid: Pt } | null = null;
   let line = $state.raw<Pt[]>([]);
@@ -98,7 +126,7 @@
 
   /** A second finger: what the first began was not meant. */
   function undo() {
-    if (drag?.moved) onpaper(drag.paper);
+    if (drag?.moved) onlayers(drag.layers, true);
     drag = null;
     line = [];
     guide = { x: false, y: false };
@@ -123,7 +151,8 @@
     }
     if (down.size > 2) return;
     const slack = e.pointerType === 'mouse' ? 12 : 22;
-    const was: Was = { paper: $state.snapshot(paper) as Paper, at, start: p, moved: false };
+    const now = $state.snapshot(layers) as Layers;
+    const was: Was = { layers: now, paper: now.paper, at, start: p, moved: false };
     if (sizing) {
       const sides = sidesAt(p, slack);
       drag = sides.length ? { ...was, kind: 'side', sides } : { ...was, kind: 'slide' };
@@ -134,26 +163,35 @@
       drag = { ...was, kind: 'draw', line: [q] };
       return;
     }
-    if (inHand && inHand.kind !== 'photo' && boxed && open !== null) {
+    const hold = (kind: 'item' | 'size', key: string, it: Thing) => (drag = { ...was, kind, key, it, out: hangs(it, photo) });
+    if (inHand && boxed && open !== null) {
       const h = handle(boxed, inHand);
-      if (Math.hypot(q[0] - h[0], q[1] - h[1]) < slack) {
-        drag = { ...was, kind: 'size', index: open, it: $state.snapshot(inHand) as Any };
-        return;
-      }
+      if (Math.hypot(q[0] - h[0], q[1] - h[1]) < slack) return void hold('size', open, inHand);
     }
-    const under = (it: (typeof items)[number], slackOf: number) => it.kind !== 'photo' && !it.off && hits(it, q, at, slackOf, linesOf(it));
     // The one in hand first, then from the top down.
-    const found = open !== null && inHand && under(inHand, slack) ? open : items.reduce((top, it, i) => (under(it, slack) ? i : top), -1);
+    const found = open !== null && inHand && hits(inHand, q, at, slack, linesOf(inHand)) ? open : thingUnder(q, slack);
     const twice = e.timeStamp - tapped < 320;
     tapped = e.timeStamp;
-    if (found >= 0) {
+    if (found !== null) {
       open = found;
-      drag = { ...was, kind: 'item', index: found, it: $state.snapshot(items[found]) as Any };
+      hold('item', found, seen(found, $state.snapshot(thingAt(layers, found)) as Thing));
     } else {
       if (twice) view = { z: 1, x: 0, y: 0 };
       open = null;
       if (view.z > 1) drag = { ...was, kind: 'pan', view: { ...view } };
     }
+  }
+
+  /** The topmost thing at `q`. The photo hides what is under it, and shows what is
+   *  in it only where it is. */
+  function thingUnder(q: Pt, slack: number): string | null {
+    const onIt = !lifted && q[0] > 0 && q[1] > 0 && q[0] < at.w && q[1] < at.h;
+    const found = things.find((t) => {
+      if (t.under ? onIt : isInside(t.key) && !onIt) return false;
+      const it = seen(t.key, t.it);
+      return hits(it, q, at, slack, linesOf(it));
+    });
+    return found?.key ?? null;
   }
 
   function sidesAt(p: Pt, slack: number): Side[] {
@@ -214,7 +252,7 @@
       for (const ev of e.getCoalescedEvents?.() ?? [e]) drag.line.push(onPhoto(place(ev), drag.at));
       line = arm === 'loop' ? [...drag.line] : [drag.line[0], drag.line.at(-1)!];
     } else if (drag.kind === 'size') {
-      setItem(drag.index, resized(drag.it, dx, dy, drag.at));
+      put(drag, resized(drag.it, dx, dy, drag.at));
     } else {
       // The middle of the paper holds it a little.
       let next = moved(drag.it, dx, dy, drag.at);
@@ -222,8 +260,16 @@
       const [ox, oy] = [frame.x + frame.w / 2 - at.x - b.x - b.w / 2, frame.y + frame.h / 2 - at.y - b.y - b.h / 2];
       guide = { x: Math.abs(ox) < 7, y: Math.abs(oy) < 7 };
       if (guide.x || guide.y) next = moved(next, guide.x ? ox : 0, guide.y ? oy : 0, at);
-      setItem(drag.index, next);
+      put(drag, next);
     }
+  }
+
+  function put(d: { key: string; out: boolean }, it: Thing) {
+    // Said once, as it goes over the edge.
+    const out = hangs(it, photo);
+    if (out && !d.out && isInside(d.key)) ontell("Cut at the photo's edge. Put it on the canvas to keep it whole.");
+    d.out = out;
+    setThing(d.key, it);
   }
 
   function lifted_(e: PointerEvent) {
@@ -235,18 +281,17 @@
       const d = drag;
       drag = null;
       if (e.type === 'pointercancel') {
-        if (d.moved) onpaper(d.paper);
+        if (d.moved) onlayers(d.layers, true);
       } else if (d.kind === 'draw') {
         const kind = arm;
         const far = Math.max(...d.line.map((q) => Math.hypot(q[0] - d.line[0][0], q[1] - d.line[0][1])));
         const it = kind && far > 8 ? drawnShape(kind, d.line, d.at) : null;
         if (it) {
-          const top = items.length;
-          onpaper({ ...paper, item: [...items, it] });
-          open = top;
+          onlayers({ ...layers, paper: { ...paper, item: [...items, it] } }, true);
+          open = itemKey(items.length);
           arm = null;
         }
-      }
+      } else if (d.moved) onlayers(layers, true);
     }
     if (down.size) return;
     line = [];
@@ -288,11 +333,11 @@
     }
     if (arm) return 'crosshair';
     const q = onPhoto(p);
-    if (inHand && inHand.kind !== 'photo' && boxed) {
+    if (inHand && boxed) {
       const h = handle(boxed, inHand);
       if (Math.hypot(q[0] - h[0], q[1] - h[1]) < 12) return inHand.kind === 'text' ? 'ew-resize' : 'nwse-resize';
     }
-    return items.some((it) => it.kind !== 'photo' && !it.off && hits(it, q, at, 12, linesOf(it))) ? 'move' : 'default';
+    return thingUnder(q, 12) !== null || (inHand && hits(inHand, q, at, 12, linesOf(inHand))) ? 'move' : 'default';
   }
 
   const drawing = $derived(line.length > 1 ? { x: Math.min(line[0][0], line.at(-1)![0]), y: Math.min(line[0][1], line.at(-1)![1]), w: Math.abs(line[0][0] - line.at(-1)![0]), h: Math.abs(line[0][1] - line.at(-1)![1]) } : null);
@@ -326,7 +371,7 @@
         <path class="halo" d={marks} />
         <path class="marks" d={marks} />
       {/if}
-      {#if boxed && inHand && inHand.kind !== 'photo'}
+      {#if boxed && inHand}
         {const h = $derived(handle(boxed, inHand))}
         <rect class="halo thin" x={at.x + boxed.x} y={at.y + boxed.y} width={boxed.w} height={boxed.h} />
         <rect class="box" x={at.x + boxed.x} y={at.y + boxed.y} width={boxed.w} height={boxed.h} />

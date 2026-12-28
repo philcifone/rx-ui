@@ -12,8 +12,13 @@ before 1.0, a change that breaks an import bumps the middle number.
 - **Masks have letters** (`shape: 'text'`). **The app's part:** `letters.from({ fonts, draw })`
   as it starts, with the server's `/api/fonts` and `/api/letters`; and `text` in whatever it
   does to every part of a mask (turns, tilts). `letters.load(texts)` waits for the outlines, for a turn made outside the editor.
+- **What is in the photo and what is on the canvas is one list** there, if the app has
+  `cropSteps` and `setCropSteps`: the Photo row opens to show the shapes and texts among
+  the steps, and a drag, or a switch on each, moves them out of it and into it. Other steps
+  are only names. `layers` has the logic, with `insideOf` and `stepsFrom` for the app's
+  part. Needs the engine's `shape` step.
 - New: `letters` and `paper` (the plain logic, as the engine's), `paperdraw`,
-  `PaperLayer`, `TextCard`, `TextStage` (a text on the photo), `FontRow`, `Swatches`,
+  `PaperLayer`, `TextCard`, `ShapeCard`, `ThingStage` (a text or shape on the photo), `FontRow`, `Swatches`,
   `CanvasStage`, `CanvasSize` and `CanvasTray`.
 
 ## 0.11.0 (2026-12-27)
