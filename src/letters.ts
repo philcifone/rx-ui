@@ -123,6 +123,15 @@ export class Letters {
     return null;
   }
 
+  /** Have these texts' outlines here, for what works them out at once. */
+  async load(texts: Text[]): Promise<void> {
+    const missing = texts.filter((t) => !this.kept.has(lettersKey(t)));
+    if (!missing.length || !this.server) return;
+    const drawn = await this.server.draw(missing.map((t) => ({ ...t, at: [0, 0] })));
+    missing.forEach((t, i) => this.kept.set(lettersKey(t), drawn[i]));
+    this.changed();
+  }
+
   private async ask(): Promise<void> {
     const batch = [...this.wanted];
     this.wanted.clear();

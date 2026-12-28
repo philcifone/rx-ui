@@ -11,7 +11,7 @@ before 1.0, a change that breaks an import bumps the middle number.
 - **Straighten is on the Crop tab** now, with its grid while it moves.
 - **Masks have letters** (`shape: 'text'`). **The app's part:** `letters.from({ fonts, draw })`
   as it starts, with the server's `/api/fonts` and `/api/letters`; and `text` in whatever it
-  does to every part of a mask (turns, tilts).
+  does to every part of a mask (turns, tilts). `letters.load(texts)` waits for the outlines, for a turn made outside the editor.
 - New: `letters` and `paper` (the plain logic, as the engine's), `paperdraw`,
   `PaperLayer`, `TextCard`, `TextStage` (a text on the photo), `FontRow`, `Swatches`,
   `CanvasStage`, `CanvasSize` and `CanvasTray`.
