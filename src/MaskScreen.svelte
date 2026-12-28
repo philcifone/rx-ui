@@ -767,6 +767,11 @@
     background: var(--under);
   }
 
+  /* An iPhone zooms the page into a box whose text is under 16 px. */
+  input.title {
+    font-size: max(16px, 1rem);
+  }
+
   .title {
     flex: 1;
     min-width: 0;
