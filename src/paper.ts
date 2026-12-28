@@ -68,9 +68,10 @@ export function opened(p: Paper | undefined): Paper {
   return paper;
 }
 
-/** As it is saved, or undefined when it says nothing. */
+/** As it is saved, without texts left empty; or undefined when it says nothing. */
 export function tidied(p: Paper): Paper | undefined {
-  const { item = [], inches, ...rest } = p;
+  const { item: all = [], inches, ...rest } = p;
+  const item = all.filter((i) => i.kind !== 'text' || i.words.trim());
   const bare = item.length < 2;
   if (bare && !inches && (p.dpi ?? DPI) === DPI && p.border.every((b) => !b)) return undefined;
   return { ...rest, ...(inches ? { inches } : {}), ...(bare ? {} : { item }) };

@@ -124,3 +124,9 @@ describe('items', () => {
     expect(itemName({ kind: 'photo' })).toBe('Photo');
   });
 });
+
+it('drops a text left empty, and then says nothing', () => {
+  const empty = { kind: 'text' as const, color: '#161616', words: ' \n', font: 'anton', size: 0.1, at: [0, 0] as [number, number], width: 1 };
+  expect(tidied({ ...noPaper(), item: [{ kind: 'photo' }, empty] })).toBeUndefined();
+  expect(tidied({ ...noPaper(), item: [{ kind: 'photo' }, { ...empty, words: 'A' }] })?.item).toHaveLength(2);
+});
