@@ -54,8 +54,9 @@
 
   const paper = $derived(layers.paper);
   const items = $derived(paper.item ?? []);
-  /** From the top down, each with its place in the paper's own list. */
-  const rows = $derived(items.map((it, i) => ({ it, i })).reverse());
+  /** In the order they are laid down, as the steps run: the last is on top. Each
+   *  with its place in the paper's own list. */
+  const rows = $derived(items.map((it, i) => ({ it, i })));
   const within = $derived(layers.steps.filter((s) => s.it).length);
   /** The step a run breaks over while a row is dragged (`runsOf`). */
   let cut = $state<string>();
@@ -99,7 +100,7 @@
 
   /** Said when a thing changes places: what that means for it. */
   function tellMoved(it: Thing, inside: boolean, masked = false) {
-    if (inside) ontell(view && hangs(it, view.from) ? `In the photo: it ends at the edge, and ${noun.many} over it change it` : `In the photo: ${noun.many} over it change it`);
+    if (inside) ontell(view && hangs(it, view.from) ? `In the photo: it ends at the edge, and ${noun.many} after it change it` : `In the photo: ${noun.many} after it change it`);
     else ontell(masked ? 'On the canvas: whole, without its mask and opacity' : `On the canvas: whole, and no ${noun.one} changes it`);
   }
 
@@ -162,13 +163,12 @@
         const others = runsOf(layers.steps.filter((s) => stepKey(s.id) !== held), cut);
         const seen = others.filter((r) => box(rowOf(r)));
         const next = seen.find((r) => !past(box(rowOf(r))));
-        // Under so many of them: over the rest, which are first in the list.
-        const at = next ? others.slice(others.indexOf(next)).flat().length : 0;
+        const at = (next ? others.slice(0, others.indexOf(next)) : others).flat().length;
         return { inside: true, at };
       }
       const others = rows.filter((r) => itemKey(r.i) !== held);
       const above = others.filter((r) => (r.it.kind === 'photo' ? !!photoBox && y > photoBox.bottom - 4 : past(box(itemKey(r.i))))).length;
-      return { inside: false, at: others.length - above };
+      return { inside: false, at: above };
     }
 
     function frame() {
@@ -226,7 +226,7 @@
   {const inside = $derived(isInside(key))}
   <div class={['item', { hid: it.off, held: held === key }]} data-row={key}>
     <div class="head">
-      <span class="grip" onpointerdown={(e) => lift(e, key)} role="presentation" title="Drag over or under"><GripVertical size={18} strokeWidth={1.75} /></span>
+      <span class="grip" onpointerdown={(e) => lift(e, key)} role="presentation" title="Drag up or down: the last is on top"><GripVertical size={18} strokeWidth={1.75} /></span>
       <button class="name" onclick={() => (open = mine ? null : key)} aria-expanded={mine}><Icon size={18} strokeWidth={1.75} /><span>{name}</span></button>
       <button class={['raised hk', { lit: !it.off }]} role="switch" aria-checked={!it.off} aria-label="Show {name}" title="Show it" onclick={() => change(key, { ...it, off: it.off ? undefined : true })}><i class="led"></i></button>
     </div>
@@ -243,7 +243,7 @@
               <button role="radio" aria-checked={inside} class={{ on: inside }} onclick={() => place(key, true)}>In the photo</button>
               <button role="radio" aria-checked={!inside} class={{ on: !inside }} onclick={() => place(key, false)}>On the canvas</button>
             </div>
-            <p class="dim">{inside ? `${noun.many[0].toUpperCase()}${noun.many.slice(1)} over it change it, and it ends at the photo's edge.` : 'Stays clean, and can lie over the border.'}</p>
+            <p class="dim">{inside ? `${noun.many[0].toUpperCase()}${noun.many.slice(1)} after it change it, and it ends at the photo's edge.` : 'Stays clean, and can lie over the border.'}</p>
           </div>
         {/if}
         <div class="ends">
@@ -263,13 +263,30 @@
     {/each}
     <button class="raised glow" onclick={addText} title="Text" aria-label="Text" {@attach tip}><Type size={19} strokeWidth={1.75} /></button>
   </div>
+  <div class="item">
+    <div class="head">
+      <span class="grip none"></span>
+      <button
+        class="name"
+        aria-expanded={background}
+        onclick={() => {
+          background = !background;
+          open = null;
+        }}><FileIcon size={18} strokeWidth={1.75} /><span>Background</span></button
+      >
+      <span class="dot" style:background={paper.color}></span>
+    </div>
+    {#if background}
+      <div class="body"><Swatches value={paper.color} label="Background" onpick={(color, done) => onlayers({ ...layers, paper: { ...paper, color } }, done)} /></div>
+    {/if}
+  </div>
   {#each rows as { it, i } (i)}
     {#if it.kind !== 'photo'}
       {@render thing(it, itemKey(i))}
     {:else}
       <div class={['item', { hid: lifted, held: held === itemKey(i), into: held !== null && isInside(held) }]} data-photo>
         <div class="head" data-row="photo">
-          <span class="grip" onpointerdown={(e) => lift(e, itemKey(i))} role="presentation" title="Drag over or under"><GripVertical size={18} strokeWidth={1.75} /></span>
+          <span class="grip" onpointerdown={(e) => lift(e, itemKey(i))} role="presentation" title="Drag up or down: the last is on top"><GripVertical size={18} strokeWidth={1.75} /></span>
           <button class="name" onclick={() => (unfolded = !unfolded)} aria-expanded={view ? unfolded : undefined}>
             <ImageIcon size={18} strokeWidth={1.75} /><span>Photo</span>{#if within}<span class="count">{within} inside</span>{/if}
           </button>
@@ -294,23 +311,6 @@
       </div>
     {/if}
   {/each}
-  <div class="item">
-    <div class="head">
-      <span class="grip none"></span>
-      <button
-        class="name"
-        aria-expanded={background}
-        onclick={() => {
-          background = !background;
-          open = null;
-        }}><FileIcon size={18} strokeWidth={1.75} /><span>Background</span></button
-      >
-      <span class="dot" style:background={paper.color}></span>
-    </div>
-    {#if background}
-      <div class="body"><Swatches value={paper.color} label="Background" onpick={(color, done) => onlayers({ ...layers, paper: { ...paper, color } }, done)} /></div>
-    {/if}
-  </div>
 </div>
 
 <style>

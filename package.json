@@ -47,6 +47,7 @@
     "./StairsMark.svelte": "./src/StairsMark.svelte",
     "./Swatches.svelte": "./src/Swatches.svelte",
     "./TextCard.svelte": "./src/TextCard.svelte",
+    "./ThingLayer.svelte": "./src/ThingLayer.svelte",
     "./ThingStage.svelte": "./src/ThingStage.svelte",
     "./Toolbox.svelte": "./src/Toolbox.svelte",
     "./XMark.svelte": "./src/XMark.svelte",

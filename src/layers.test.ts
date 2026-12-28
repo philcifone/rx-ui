@@ -101,10 +101,10 @@ it('changes, copies and takes out a thing in either place', () => {
 
 it('folds other steps into runs, broken where a row was lifted', () => {
   const steps = [glitch, step('t', words), blur, grain];
-  expect(runsOf(steps).map((r) => r.map((s) => s.id))).toEqual([['n', 'b'], ['t'], ['g']]);
+  expect(runsOf(steps).map((r) => r.map((s) => s.id))).toEqual([['g'], ['t'], ['b', 'n']]);
   const without = [glitch, blur, grain];
   expect(runsOf(without)).toHaveLength(1);
-  expect(runsOf(without, 'g').map((r) => r.map((s) => s.id))).toEqual([['n', 'b'], ['g']]);
+  expect(runsOf(without, 'g').map((r) => r.map((s) => s.id))).toEqual([['g'], ['b', 'n']]);
   expect(runName([grain])).toBe('Grain');
   expect(runName([grain, blur])).toBe('Grain and Blur');
   expect(runName([grain, blur, glitch])).toBe('Grain and 2 more');

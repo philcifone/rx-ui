@@ -31,7 +31,7 @@
   import CanvasStage from './CanvasStage.svelte';
   import CanvasTray from './CanvasTray.svelte';
   import ConfirmKeys from './ConfirmKeys.svelte';
-  import { viewOf, type Layers } from './layers';
+  import { idOf, stepKey, viewOf, type Layers } from './layers';
   import { noPaper, type Paper } from './paper';
   import XMark from './XMark.svelte';
 
@@ -500,7 +500,7 @@
     <div class="room" bind:clientWidth={aw} bind:clientHeight={ah}>
       {#if mode === 'canvas'}
         {#if host.cropSize}
-          <CanvasStage {layers} {view} photo={bare} onlayers={setLayers} note={told} ontell={tell} {sizing} ratio={frameRatio} bind:open={item} bind:arm {lifted} {unit}>
+          <CanvasStage {layers} {view} photo={bare} onlayers={setLayers} note={told} ontell={tell} {sizing} ratio={frameRatio} bind:open={item} bind:arm {lifted} {unit} held={host.heldStep ? { key: stepKey(host.heldStep.uid), opacity: host.heldStep.opacity } : null} onhold={(key) => host.holdCropStep?.(key === null ? null : idOf(key))}>
             {#snippet children(at)}{@render kept(at)}{/snippet}
           </CanvasStage>
         {/if}

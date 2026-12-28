@@ -1,9 +1,10 @@
 <script lang="ts">
   // A text or a shape in the picture, while its step's card is open: a drag on it
   // moves it, and its handle makes a text wider and a shape larger. Only the box is
-  // drawn here: the thing itself is in the picture, which the app renders again as
-  // it moves. It takes only what lands on the box or its handle; the rest is the
+  // drawn here: the thing itself is in the picture, or in the app's ThingLayer while
+  // it moves (`onlift`). It takes only what lands on the box or its handle; the rest is the
   // stage's.
+  import { onDestroy } from 'svelte';
   import type { Thing } from './layers';
   import { letters } from './letters';
   import { boxOf, hits, moved, resized, type Rect } from './paper';
@@ -15,10 +16,12 @@
     rect: Rect;
     /** A change; `done` when the finger lifts. */
     onchange: (it: Thing, done: boolean) => void;
+    /** It starts to move, and is let go. */
+    onlift?: (up: boolean) => void;
     /** A tap on it, at this place on the stage: something may lie over it. */
     ontap?: (at: Pt) => void;
   }
-  let { it, rect, onchange, ontap }: Props = $props();
+  let { it, rect, onchange, onlift, ontap }: Props = $props();
 
   const linesOf = (t: Thing) => (t.kind === 'text' ? letters.near(t)?.height : undefined);
   const box = $derived(boxOf(it, rect, linesOf(it)));
@@ -48,6 +51,7 @@
     const p = place(e);
     const [dx, dy] = [p[0] - drag.start[0], p[1] - drag.start[1]];
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved) onlift?.(true);
     drag.moved = true;
     if (drag.size) return onchange(resized(drag.it, dx, dy, rect), false);
     // The middle of the photo holds it a little.
@@ -60,8 +64,10 @@
   }
 
   export function up(): void {
-    if (drag?.moved) onchange(it, true);
-    else if (drag && !drag.size) ontap?.([drag.start[0] + rect.x, drag.start[1] + rect.y]);
+    if (drag?.moved) {
+      onchange(it, true);
+      onlift?.(false);
+    } else if (drag && !drag.size) ontap?.([drag.start[0] + rect.x, drag.start[1] + rect.y]);
     drag = null;
     guide = { x: false, y: false };
   }
@@ -70,10 +76,16 @@
 
   /** Not meant: a second finger came down, or the system took it. */
   export function cancel(): void {
-    if (drag?.moved) onchange(drag.it, false);
+    if (drag?.moved) {
+      onchange(drag.it, false);
+      onlift?.(false);
+    }
     drag = null;
     guide = { x: false, y: false };
   }
+
+  // Its card closed under the finger.
+  onDestroy(() => drag?.moved && onlift?.(false));
 </script>
 
 <svg bind:this={root} aria-hidden="true">

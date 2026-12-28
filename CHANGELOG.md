@@ -16,7 +16,10 @@ before 1.0, a change that breaks an import bumps the middle number.
   `cropSteps` and `setCropSteps`: the Photo row opens to show the shapes and texts among
   the steps, and a drag, or a switch on each, moves them out of it and into it. Other steps
   are only names. `layers` has the logic, with `insideOf` and `stepsFrom` for the app's
-  part. Needs the engine's `shape` step.
+  part. Needs the engine's `shape` step. The list runs as the steps do, the last on top.
+- **A text or shape in the photo keeps up with the finger** that moves it: `ThingLayer` draws
+  it, over a picture without it. **The app's part:** `onlift` on `ThingStage`, and
+  `holdCropStep` and `heldStep` for the crop screen (`crophost.ts`).
 - **The canvas's Size has the image, its border and the canvas** as numbers to type.
 - **An export has a size:** `ExportSize` (a print, for the web, or whole) with `exportsize`.
   **The app's part:** send its `print` with the export, and size the recipe by it.

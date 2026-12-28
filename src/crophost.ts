@@ -72,6 +72,13 @@ export interface CropHost {
    * `paperPicture` again, and drops it all on Cancel.
    */
   setCropSteps?(steps: Inside[], done: boolean): void;
+  /**
+   * One of them is moved by a finger, by its id, and null once it is let go:
+   * `paperPicture` is made without it, and not for every move, as the stage draws
+   * it meanwhile (`heldStep`, until a picture has it again).
+   */
+  holdCropStep?(id: string | null): void;
+  readonly heldStep?: { uid: string; opacity: number } | null;
   /** What the tilts do to what the steps have placed on the photo, in its pixels;
    *  `cropTilt` without it. */
   readonly stepTilt?: Mat;

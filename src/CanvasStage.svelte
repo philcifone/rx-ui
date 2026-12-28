@@ -11,12 +11,14 @@
   //
   // What is in the photo is picked and moved here too (layers.ts), but not drawn:
   // it is in the picture, which the app renders again. Its box shows whole, past
-  // the photo's edge, where the photo cuts it.
-  import type { Snippet } from 'svelte';
+  // the photo's edge, where the photo cuts it. While a finger moves it the app
+  // leaves it out of the picture (`onhold`), and it is drawn here (ThingLayer).
+  import { onDestroy, type Snippet } from 'svelte';
   import { backOf, carried, changed, hangs, isInside, itemKey, thingAt, thingUnder, type Layers, type Thing, type View } from './layers';
   import { letters } from './letters';
   import { boxOf, drawnShape, evened, hits, inchText, inchesOf, moved, paperRect, placed, printDpi, pulled, resized, shaped, type Paper, type Rect, type Side, type Size } from './paper';
   import PaperLayer from './PaperLayer.svelte';
+  import ThingLayer from './ThingLayer.svelte';
   import type { Pt } from './shapes';
 
   interface Props {
@@ -40,11 +42,15 @@
     /** The picture is lifted off, to see what is under it. */
     lifted: boolean;
     unit: 'in' | 'cm';
+    /** Something in the photo starts to move, by its key; null: let go. */
+    onhold?: (key: string | null) => void;
+    /** What is not in the picture now, and its opacity. */
+    held?: { key: string; opacity: number } | null;
     /** Something said elsewhere, to show here. */
     note?: string;
     ontell: (what: string) => void;
   }
-  let { layers, view: way, photo, children, onlayers, sizing, ratio, open = $bindable(), arm = $bindable(), lifted, unit, note = '', ontell }: Props = $props();
+  let { layers, view: way, photo, children, onlayers, sizing, ratio, open = $bindable(), arm = $bindable(), lifted, unit, onhold, held = null, note = '', ontell }: Props = $props();
 
   const paper = $derived(layers.paper);
   const onpaper = (p: Paper) => onlayers({ ...layers, paper: p }, false);
@@ -70,6 +76,11 @@
   const items = $derived(paper.item ?? []);
   /** A thing as it lies on the finished picture, wherever it is kept. */
   const seen = (key: string, it: Thing) => (way && isInside(key) ? carried(it, way) : it);
+  /** The one the picture is without, as it lies on it. */
+  const aloft = $derived.by(() => {
+    const it = held && thingAt(layers, held.key);
+    return it && !it.off ? seen(held!.key, it) : null;
+  });
   const inHand = $derived.by(() => {
     const it = open === null || sizing ? null : thingAt(layers, open);
     return it && !it.off ? seen(open!, it) : null;
@@ -118,9 +129,17 @@
   /** From the picture's corner. */
   const onPhoto = (p: Pt, on = at): Pt => [p[0] - on.x, p[1] - on.y];
 
+  const isThing = (d: NonNullable<typeof drag>) => (d.kind === 'item' || d.kind === 'size') && isInside(d.key);
+  const letGo = (d: NonNullable<typeof drag>) => isThing(d) && onhold?.(null);
+  // Closed under the finger.
+  onDestroy(() => drag?.moved && letGo(drag));
+
   /** A second finger: what the first began was not meant. */
   function undo() {
-    if (drag?.moved) onlayers(drag.layers, true);
+    if (drag?.moved) {
+      onlayers(drag.layers, true);
+      letGo(drag);
+    }
     drag = null;
     line = [];
     guide = { x: false, y: false };
@@ -211,6 +230,7 @@
     const [dx, dy] = [p[0] - drag.start[0], p[1] - drag.start[1]];
     // A few pixels of wobble is still a tap.
     if (!drag.moved && drag.kind !== 'draw' && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved && 'key' in drag && isThing(drag)) onhold?.(drag.key);
     drag.moved = true;
     const long = Math.max(drag.at.w, drag.at.h);
     if (drag.kind === 'side') {
@@ -264,6 +284,7 @@
       drag = null;
       if (e.type === 'pointercancel') {
         if (d.moved) onlayers(d.layers, true);
+        if (d.moved) letGo(d);
       } else if (d.kind === 'draw') {
         const kind = arm;
         const far = Math.max(...d.line.map((q) => Math.hypot(q[0] - d.line[0][0], q[1] - d.line[0][1])));
@@ -273,7 +294,10 @@
           open = itemKey(items.length);
           arm = null;
         }
-      } else if (d.moved) onlayers(layers, true);
+      } else if (d.moved) {
+        onlayers(layers, true);
+        letGo(d);
+      }
     }
     if (down.size) return;
     line = [];
@@ -341,6 +365,7 @@
   {#if sw && sh}
     <PaperLayer {paper} photo={at} stage={{ w: sw, h: sh }} side="under" />
     <div class={['picture', { lifted }]} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px" style:height="{at.h}px">{@render children(at)}</div>
+    {#if aloft && held && !lifted}<ThingLayer it={aloft} on={at} clip={at} stage={{ w: sw, h: sh }} opacity={held.opacity} />{/if}
     <PaperLayer {paper} photo={at} stage={{ w: sw, h: sh }} side="over" />
     <svg aria-hidden="true">
       {#if guide.x}<line class="guide" x1={frame.x + frame.w / 2} x2={frame.x + frame.w / 2} y1={frame.y} y2={frame.y + frame.h} />{/if}

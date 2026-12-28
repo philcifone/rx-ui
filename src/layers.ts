@@ -102,6 +102,8 @@ const IN = 'in:';
 export const itemKey = (i: number): string => String(i);
 export const stepKey = (id: string): string => IN + id;
 export const isInside = (key: string): boolean => key.startsWith(IN);
+/** The step's id, of a key that is a step's. */
+export const idOf = (key: string): string => key.slice(IN.length);
 
 export function thingAt(l: Layers, key: string | null): Thing | null {
   if (key === null) return null;
@@ -163,21 +165,21 @@ export function copied(l: Layers, key: string, id: string): { layers: Layers; ke
 }
 
 /**
- * The steps as rows, from the top down: a shape or a text by itself, the others in
- * runs. A run also breaks over the step `cut`: while a row is dragged, where it was
+ * The steps as rows, in the order they run: a shape or a text by itself, the others
+ * in runs. A run also breaks after the step `cut`: while a row is dragged, where it was
  * stays a place to put it back.
  */
 export function runsOf(steps: Inside[], cut?: string): Inside[][] {
   const runs: Inside[][] = [];
-  for (const s of [...steps].reverse()) {
+  for (const s of steps) {
     const last = runs.at(-1);
-    if (!last || s.it || last[0].it || s.id === cut) runs.push([s]);
+    if (!last || s.it || last[0].it || last.at(-1)!.id === cut) runs.push([s]);
     else last.push(s);
   }
   return runs;
 }
 
-/** What a run of other steps is called: the topmost by its name. Null when none
+/** What a run of other steps is called: the first by its name. Null when none
  *  of them runs. */
 export function runName(run: Inside[]): string | null {
   const on = run.filter((s) => !s.off).map((s) => s.name);

@@ -58,6 +58,13 @@ function drawShape(ctx: CanvasRenderingContext2D, it: Drawing, on: Rect): void {
   }
 }
 
+/** Draw one thing on a picture that lies at `on`. */
+export function drawThing(ctx: CanvasRenderingContext2D, it: Drawing | Words, on: Rect): void {
+  if (it.kind === 'shape') return drawShape(ctx, it, on);
+  const letter = letters.near(it);
+  if (letter) drawText(ctx, it, letter, on, it.color);
+}
+
 /** Which of them are under the picture, and which over it, from the bottom up. */
 export function layers(items: Item[] = []): { under: (Drawing | Words)[]; over: (Drawing | Words)[] } {
   const at = items.findIndex((i) => i.kind === 'photo');
@@ -80,12 +87,6 @@ export function drawPaper(ctx: CanvasRenderingContext2D, p: Paper, on: Rect, sid
     ctx.fillStyle = p.color;
     ctx.fillRect(r.x + l, r.y + t, r.w - l - rr, r.h - t - b);
   }
-  for (const it of layers(p.item)[side]) {
-    if (it.kind === 'shape') drawShape(ctx, it, on);
-    else {
-      const letter = letters.near(it);
-      if (letter) drawText(ctx, it, letter, on, it.color);
-    }
-  }
+  for (const it of layers(p.item)[side]) drawThing(ctx, it, on);
   ctx.restore();
 }
