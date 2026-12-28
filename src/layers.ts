@@ -14,8 +14,8 @@
 // neither shape nor text are only names, to show what lies over and under what;
 // they never move.
 
-import { letters, type Text } from './letters';
-import { boxOf, turnFill, type Drawing, type Figure, type Item, type Paper, type Rect, type Size, type Words } from './paper';
+import { inkLeft, letters, type Text } from './letters';
+import { boxOf, hits, itemName, turnFill, type Drawing, type Figure, type Item, type Paper, type Rect, type Size, type Words } from './paper';
 import type { Pt } from './shapes';
 import { invert, mapPoint, mul, type Mat } from './tilt';
 
@@ -182,6 +182,43 @@ export function runsOf(steps: Inside[], cut?: string): Inside[][] {
 export function runName(run: Inside[]): string | null {
   const on = run.filter((s) => !s.off).map((s) => s.name);
   return on.length < 3 ? on.join(' and ') || null : `${on[0]} and ${on.length - 1} more`;
+}
+
+/** What a step is called for what it draws: a text by its words, a shape by its
+ *  kind. None for other steps. */
+export function thingName(s: Pick<StepLike, 'text' | 'shape'>): string | undefined {
+  return s.text ? itemName({ kind: 'text', ...s.text }) : s.shape ? itemName({ kind: 'shape', ...s.shape }) : undefined;
+}
+
+/** The topmost thing at `q`, on the finished picture as large as `at`. The photo
+ *  hides what is under it, unless it is `lifted` off, and shows what is in it only
+ *  where it is. `view` null: nothing in it can be picked. */
+export function thingUnder(l: Layers, view: View | null, q: Pt, at: Size, slack: number, lifted = false): string | null {
+  const onIt = !lifted && q[0] > 0 && q[1] > 0 && q[0] < at.w && q[1] < at.h;
+  const hit = (it: Thing) => {
+    if (it.off) return false;
+    const drawn = it.kind === 'text' ? letters.near(it) : null;
+    if (!hits(it, q, at, slack, drawn?.height)) return false;
+    if (it.kind !== 'text' || !drawn) return true;
+    // The words, and not the empty ends of their box.
+    const em = it.size * Math.max(at.w, at.h);
+    const x = q[0] - it.at[0] * at.w - drawn.dx * em;
+    return x > (inkLeft(drawn) - 0.3) * em - slack / 3 && x < drawn.width * em + slack / 3;
+  };
+  const items = l.paper.item ?? [];
+  const photo = items.findIndex((i) => i.kind === 'photo');
+  const on = (from: number, to: number) => {
+    for (let i = to - 1; i >= from; i--) {
+      const it = items[i];
+      if (it.kind !== 'photo' && hit(it)) return itemKey(i);
+    }
+    return null;
+  };
+  const over = on(photo + 1, items.length);
+  if (over !== null) return over;
+  if (!onIt) return on(0, Math.max(0, photo));
+  const inside = view && [...l.steps].reverse().find((s) => s.it && !s.it.off && hit(carried(s.it, view)));
+  return inside ? stepKey(inside.id) : null;
 }
 
 /** Whether it reaches past the edges of a picture of this size. */

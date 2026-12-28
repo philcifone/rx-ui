@@ -17,6 +17,17 @@ before 1.0, a change that breaks an import bumps the middle number.
   the steps, and a drag, or a switch on each, moves them out of it and into it. Other steps
   are only names. `layers` has the logic, with `insideOf` and `stepsFrom` for the app's
   part. Needs the engine's `shape` step.
+- **The canvas's Size has the image, its border and the canvas** as numbers to type.
+- **An export has a size:** `ExportSize` (a print, for the web, or whole) with `exportsize`.
+  **The app's part:** send its `print` with the export, and size the recipe by it.
+- **A text is called by its words** (`thingName`), a shape by its kind.
+- **A tap on the picture finds what is there:** `thingUnder`, `ontap` on `ThingStage`, and
+  `open` in `cropping`, for the crop screen to start on the Canvas tab with it in hand.
+- **A row dragged over a group's edge waits there a moment** (`crosswait`), and longer when
+  the list scrolled under it, so it no longer jumps between the last place in it and the
+  first under it.
+- **`EditBar` ends with Done,** and the trash can is before Duplicate.
+- A text's size is a whole number, in thousandths of the photo's longer side.
 - New: `letters` and `paper` (the plain logic, as the engine's), `paperdraw`,
   `PaperLayer`, `TextCard`, `ShapeCard`, `ThingStage` (a text or shape on the photo), `FontRow`, `Swatches`,
   `CanvasStage`, `CanvasSize` and `CanvasTray`.

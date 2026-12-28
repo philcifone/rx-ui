@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backOf, carried, changed, copied, insideOf, itemKey, overPhoto, put, runName, runsOf, stepKey, stepsFrom, thingAt, viewOf, type Inside, type Layers, type StepLike, type Thing } from './layers';
+import { backOf, carried, changed, copied, insideOf, itemKey, overPhoto, put, runName, runsOf, stepKey, stepsFrom, thingAt, thingUnder, viewOf, type Inside, type Layers, type StepLike, type Thing } from './layers';
 import { noPaper, type Drawing, type Words } from './paper';
 import { LEVEL, tiltMatrix } from './tilt';
 
@@ -152,5 +152,71 @@ describe("an app's steps", () => {
     const grouped = steps.map((s) => (s.uid === 't' ? { ...s, group: '1' } : s));
     const away = stepsFrom([g, b, n, listed(grouped)[1]], new Map(grouped.map((s) => [s.uid, s])), fresh);
     expect(away[3].group).toBeUndefined();
+  });
+});
+
+// Any order of moves, by chance (the seed makes each run the same): whatever is
+// done to the list, nothing is lost, doubled or put in another's place.
+describe('however things are moved', () => {
+  const chance = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const v = viewOf(photo, tiltMatrix({ angle: 6, vertical: 10, horizontal: 0 }, 3000, 2000), crop, { w: 1000, h: 1500 });
+  const names = (l: Layers) => [...l.steps.flatMap((s) => (s.it ? [s.it] : [])), ...(l.paper.item ?? [])].flatMap((i) => (i.kind === 'text' ? [i.words] : [])).sort();
+
+  it('keeps every one of them, and the other steps in their order', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const next = chance(seed);
+      let l: Layers = { paper: { ...noPaper(), item: [{ kind: 'photo' }] }, steps: [glitch, blur, grain] };
+      for (let i = 0; i < 5; i++) l.steps.splice(Math.floor(next() * 4), 0, step(`t${i}`, { ...words, words: `T${i}` }));
+      const all = names(l);
+      for (let n = 0; n < 60; n++) {
+        const keys = [...l.steps.filter((s) => s.it).map((s) => stepKey(s.id)), ...l.paper.item!.flatMap((i, k) => (i.kind === 'photo' ? [] : [itemKey(k)]))];
+        const key = keys[Math.floor(next() * keys.length)];
+        const inside = next() < 0.5;
+        // Places are counted without the thing itself.
+        const most = (inside ? l.steps.length : l.paper.item!.length) - (inside === key.startsWith(stepKey('')) ? 1 : 0);
+        const said = (thingAt(l, key) as Words).words;
+        const r = put(l, key, { inside, at: Math.floor(next() * (most + 1)) }, v, `n${seed}-${n}`);
+        expect((thingAt(r.layers, r.key) as Words).words).toBe(said);
+        l = r.layers;
+        expect(names(l)).toEqual(all);
+        expect(new Set(l.steps.map((s) => s.id)).size).toBe(l.steps.length);
+        expect(l.steps.filter((s) => !s.it)).toEqual([glitch, blur, grain]);
+        expect(l.paper.item!.filter((i) => i.kind === 'photo')).toHaveLength(1);
+      }
+    }
+  });
+});
+
+describe('what is under a tap', () => {
+  const at = { w: 1000, h: 1500 };
+  const v = viewOf(photo, tiltMatrix(LEVEL, 3000, 2000), crop, at);
+  const box = (center: [number, number], size: [number, number]): Box => ({ ...rect, center, size });
+  // In the photo, its middle at (450, 600) of the picture, 300 x 600 large.
+  const inPhoto = step('s', rect);
+  const l = (items: Thing[], over: boolean): Layers => ({
+    paper: { ...noPaper(), item: over ? [{ kind: 'photo' }, ...items] : [...items, { kind: 'photo' }] },
+    steps: [glitch, inPhoto],
+  });
+
+  it('is the topmost: over the photo, then in it', () => {
+    const cover = box([0.45, 0.4], [0.1, 0.1]);
+    expect(thingUnder(l([cover], true), v, [450, 600], at, 10)).toBe(itemKey(1));
+    expect(thingUnder(l([{ ...cover, off: true }], true), v, [450, 600], at, 10)).toBe(stepKey('s'));
+    expect(thingUnder(l([cover], false), v, [450, 600], at, 10)).toBe(stepKey('s'));
+    expect(thingUnder(l([cover], true), v, [900, 1400], at, 10)).toBeNull();
+  });
+
+  it('is what lies behind the photo only where the photo is not', () => {
+    const behind = box([0, 0.9], [0.4, 0.05]);
+    expect(thingUnder(l([behind], false), v, [100, 1350], at, 10)).toBeNull();
+    expect(thingUnder(l([behind], false), v, [-100, 1350], at, 10)).toBe(itemKey(0));
+    expect(thingUnder(l([behind], false), v, [100, 1350], at, 10, true)).toBe(itemKey(0));
+  });
+
+  it('is nothing in the photo when its place is not known', () => {
+    expect(thingUnder(l([], true), null, [450, 600], at, 10)).toBeNull();
   });
 });

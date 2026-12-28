@@ -13,7 +13,7 @@
   // it is in the picture, which the app renders again. Its box shows whole, past
   // the photo's edge, where the photo cuts it.
   import type { Snippet } from 'svelte';
-  import { backOf, carried, changed, hangs, isInside, itemKey, stepKey, thingAt, type Layers, type Thing, type View } from './layers';
+  import { backOf, carried, changed, hangs, isInside, itemKey, thingAt, thingUnder, type Layers, type Thing, type View } from './layers';
   import { letters } from './letters';
   import { boxOf, drawnShape, evened, hits, inchText, inchesOf, moved, paperRect, placed, printDpi, pulled, resized, shaped, type Paper, type Rect, type Side, type Size } from './paper';
   import PaperLayer from './PaperLayer.svelte';
@@ -70,12 +70,6 @@
   const items = $derived(paper.item ?? []);
   /** A thing as it lies on the finished picture, wherever it is kept. */
   const seen = (key: string, it: Thing) => (way && isInside(key) ? carried(it, way) : it);
-  /** Everything there is, from the top down. */
-  const things = $derived.by(() => {
-    const on = items.map((it, i) => ({ key: itemKey(i), it, under: i < items.findIndex((p) => p.kind === 'photo') })).reverse();
-    const inside = way ? layers.steps.map((s) => ({ key: stepKey(s.id), it: s.it, under: false })).reverse() : [];
-    return [...on.filter((t) => !t.under), ...inside, ...on.filter((t) => t.under)].filter((t): t is { key: string; it: Thing; under: boolean } => !!t.it && t.it.kind !== 'photo' && !t.it.off);
-  });
   const inHand = $derived.by(() => {
     const it = open === null || sizing ? null : thingAt(layers, open);
     return it && !it.off ? seen(open!, it) : null;
@@ -169,7 +163,7 @@
       if (Math.hypot(q[0] - h[0], q[1] - h[1]) < slack) return void hold('size', open, inHand);
     }
     // The one in hand first, then from the top down.
-    const found = open !== null && inHand && hits(inHand, q, at, slack, linesOf(inHand)) ? open : thingUnder(q, slack);
+    const found = open !== null && inHand && hits(inHand, q, at, slack, linesOf(inHand)) ? open : thingUnder(layers, way, q, at, slack, lifted);
     const twice = e.timeStamp - tapped < 320;
     tapped = e.timeStamp;
     if (found !== null) {
@@ -180,18 +174,6 @@
       open = null;
       if (view.z > 1) drag = { ...was, kind: 'pan', view: { ...view } };
     }
-  }
-
-  /** The topmost thing at `q`. The photo hides what is under it, and shows what is
-   *  in it only where it is. */
-  function thingUnder(q: Pt, slack: number): string | null {
-    const onIt = !lifted && q[0] > 0 && q[1] > 0 && q[0] < at.w && q[1] < at.h;
-    const found = things.find((t) => {
-      if (t.under ? onIt : isInside(t.key) && !onIt) return false;
-      const it = seen(t.key, t.it);
-      return hits(it, q, at, slack, linesOf(it));
-    });
-    return found?.key ?? null;
   }
 
   function sidesAt(p: Pt, slack: number): Side[] {
@@ -337,7 +319,7 @@
       const h = handle(boxed, inHand);
       if (Math.hypot(q[0] - h[0], q[1] - h[1]) < 12) return inHand.kind === 'text' ? 'ew-resize' : 'nwse-resize';
     }
-    return thingUnder(q, 12) !== null || (inHand && hits(inHand, q, at, 12, linesOf(inHand))) ? 'move' : 'default';
+    return thingUnder(layers, way, q, at, 12, lifted) !== null || (inHand && hits(inHand, q, at, 12, linesOf(inHand))) ? 'move' : 'default';
   }
 
   const drawing = $derived(line.length > 1 ? { x: Math.min(line[0][0], line.at(-1)![0]), y: Math.min(line[0][1], line.at(-1)![1]), w: Math.abs(line[0][0] - line.at(-1)![0]), h: Math.abs(line[0][1] - line.at(-1)![1]) } : null);

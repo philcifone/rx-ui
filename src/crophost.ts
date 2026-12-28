@@ -12,8 +12,9 @@ import type { Noun } from './words';
 export interface CropHost {
   /** `magnifier`: a finger on the frame's edge, or drawing a line, gets one. */
   readonly tool?: { readonly magnifier: boolean };
-  /** The frame, as shares of the photo the right way up; null when closed. */
-  readonly cropping: { rect: Crop; paper?: Paper } | null;
+  /** The frame, as shares of the photo the right way up; null when closed. `open`:
+   *  the screen starts on the Canvas tab with this thing in hand (its key). */
+  readonly cropping: { rect: Crop; paper?: Paper; open?: string } | null;
   /** The photo's size the right way up. Null until the app knows it. */
   readonly cropSize: { w: number; h: number } | null;
   /**

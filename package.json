@@ -23,6 +23,8 @@
     "./DoneKey.svelte": "./src/DoneKey.svelte",
     "./EaselMark.svelte": "./src/EaselMark.svelte",
     "./EditBar.svelte": "./src/EditBar.svelte",
+    "./ExportSize.svelte": "./src/ExportSize.svelte",
+    "./exportsize": "./src/exportsize.ts",
     "./FontRow.svelte": "./src/FontRow.svelte",
     "./GroupPanel.svelte": "./src/GroupPanel.svelte",
     "./Handle.svelte": "./src/Handle.svelte",

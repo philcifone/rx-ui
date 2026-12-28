@@ -124,6 +124,28 @@ export function inchesOf(p: Paper, photo: Size): Size {
 /** The dots per inch a print really gets. */
 export const printDpi = (p: Paper, photo: Size): number => Math.min(p.dpi ?? DPI, perInch(p, photo));
 
+/** The picture alone in inches, without its border. */
+export const photoInches = (p: Paper, photo: Size): Size => {
+  const n = perInch(p, photo);
+  return { w: photo.w / n, h: photo.h / n };
+};
+
+/** The border in inches, or null when its sides are not all as wide. */
+export function borderInches(p: Paper, photo: Size): number | null {
+  const sides = p.border.map((b) => (b * longer(photo)) / perInch(p, photo));
+  return Math.max(...sides) - Math.min(...sides) < 0.005 ? sides[0] : null;
+}
+
+/** The picture `inches` wide or high, locked, its border as wide in inches as it was. */
+export function withPhoto(p: Paper, photo: Size, side: 'w' | 'h', inches: number): Paper {
+  const n = photo[side] / inches;
+  const border = p.border.map((b) => round(clamp((b * n) / perInch(p, photo), 0, MAX_BORDER))) as Sides;
+  return { ...p, border, inches: round(longer(paperRect(border, { x: 0, y: 0, ...photo })) / n, 1e4) };
+}
+
+/** A border of `inches` all round; the picture keeps its size. */
+export const withBorder = (p: Paper, photo: Size, inches: number): Paper => evened(p, photo, (inches * perInch(p, photo)) / longer(photo));
+
 /** Another border, with as many of the picture's pixels to the inch. */
 function bordered(p: Paper, photo: Size, border: number[]): Paper {
   const n = perInch(p, photo);
@@ -304,12 +326,20 @@ export function newFigure(w: number, h: number, within = { x: 0, y: 0, w: 1, h: 
 
 const NAMES = { rect: 'Rectangle', ellipse: 'Ellipse', path: 'Shape' };
 
-/** What the list calls it: a text by its first line, its marks aside. */
+const [NAME_WORDS, NAME_CHARS] = [2, 18];
+/** Words as a name: whole while short, else the first two, and '...'. */
+function short(line: string): string {
+  if (line.length <= NAME_CHARS) return line;
+  const cut = [...line.split(/\s+/).slice(0, NAME_WORDS).join(' ')];
+  return `${cut.slice(0, NAME_CHARS).join('').trimEnd()}...`;
+}
+
+/** What the lists call it: a text by its first line, its marks aside. */
 export function itemName(it: Item): string {
   if (it.kind === 'photo') return 'Photo';
   if (it.kind === 'shape') return it.shape === 'path' && it.loop ? 'Loop' : NAMES[it.shape];
   const line = it.words.split('\n').map((l) => l.replace(/^(#{1,3}|-|\d+\.)\s+/, '').replace(/\*/g, '').trim());
-  return line.find((l) => l) ?? 'Text';
+  return short(line.find((l) => l) ?? 'Text');
 }
 
 /** Inches as typed or shown: 4, 8.5, 5.25. */

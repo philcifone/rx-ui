@@ -15,8 +15,10 @@
     rect: Rect;
     /** A change; `done` when the finger lifts. */
     onchange: (it: Thing, done: boolean) => void;
+    /** A tap on it, at this place on the stage: something may lie over it. */
+    ontap?: (at: Pt) => void;
   }
-  let { it, rect, onchange }: Props = $props();
+  let { it, rect, onchange, ontap }: Props = $props();
 
   const linesOf = (t: Thing) => (t.kind === 'text' ? letters.near(t)?.height : undefined);
   const box = $derived(boxOf(it, rect, linesOf(it)));
@@ -59,6 +61,7 @@
 
   export function up(): void {
     if (drag?.moved) onchange(it, true);
+    else if (drag && !drag.size) ontap?.([drag.start[0] + rect.x, drag.start[1] + rect.y]);
     drag = null;
     guide = { x: false, y: false };
   }

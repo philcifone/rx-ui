@@ -186,6 +186,13 @@ export class Letters {
 
 export const letters = new Letters();
 
+/** How far right the first letters of any line begin, in ems. A text set in the
+ *  middle or to the right has room in its box that is no text. */
+export function inkLeft(s: Pick<Sketch, 'path'>): number {
+  const xs = [...s.path.matchAll(/M\s*(-?[\d.]+)/g)].map((m) => Number(m[1]));
+  return xs.length ? xs.reduce((a, b) => Math.min(a, b)) / UNITS : 0;
+}
+
 /** A new text in the middle of `within` (shares of a `w` x `h` picture). */
 export function newText(words: string, w: number, h: number, within = { x: 0, y: 0, w: 1, h: 1 }): Text {
   const long = Math.max(w, h);

@@ -27,11 +27,12 @@
     { id: 'justify', name: 'Both edges', Icon: AlignJustify },
   ];
 
-  // The size: finer steps where it is small.
+  // The size, in thousandths of the photo's longer side: whole numbers that are
+  // fine enough for small print. Finer steps where it is small.
   const [SMALLEST, LARGEST] = [0.005, 0.8];
-  const sizeAt = (pos: number) => Math.round((SMALLEST + (LARGEST - SMALLEST) * (pos / SLIDER_STEPS) ** 2) * 1e4) / 1e4;
+  const sizeAt = (pos: number) => Math.round((SMALLEST + (LARGEST - SMALLEST) * (pos / SLIDER_STEPS) ** 2) * 1000) / 1000;
   const posOf = (size: number) => Math.round(Math.sqrt(Math.max(0, size - SMALLEST) / (LARGEST - SMALLEST)) * SLIDER_STEPS);
-  const sizeText = (size: number) => (size * 100).toFixed(1);
+  const sizeText = (size: number) => String(Math.round(size * 1000));
   const spacing = $derived(text.spacing ?? 1.2);
 
   // Typing is a change to undo after a pause, not at the end alone: a tap on a key
@@ -82,7 +83,7 @@
       pos={posOf(text.size)}
       max={SLIDER_STEPS}
       value={sizeText(text.size)}
-      chars={4}
+      chars={3}
       at={(p) => sizeText(sizeAt(p))}
       {disabled}
       oninput={(p) => onchange({ size: sizeAt(p) }, false)}

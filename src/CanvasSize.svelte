@@ -1,7 +1,11 @@
 <script lang="ts">
-  // The canvas's size. Closed, one key that says it. Opened: the inches, the dpi
-  // with its lock, and the ratios; the frame on the stage can be
-  // pulled only then. X puts the size back as it was, Set keeps it.
+  // The canvas's size. Closed, one key that says it. Opened: the image's inches, its
+  // border and the canvas they make, each to be typed, with the dpi and its lock, and
+  // the ratios; the frame on the stage can be pulled only then. X puts the size back
+  // as it was, Set keeps it.
+  //
+  // A size typed for the image keeps the border's inches, and a border typed keeps
+  // the image's: the canvas follows. A size typed for the canvas fits the image in it.
   //
   // The lock: closed, the inches hold, and another dpi means more or fewer pixels
   // in the file (a large photo made small for a print). Open, the pixels hold and
@@ -11,7 +15,7 @@
   import LockOpen from '@lucide/svelte/icons/lock-open';
   import { tip } from './hold';
   import { hoverScroll } from './hoverscroll';
-  import { DPI, fileSize, inchText, inchesOf, locked, onPaper, perInch, printDpi, shaped, type Paper, type Size } from './paper';
+  import { borderInches, DPI, fileSize, inchText, inchesOf, locked, onPaper, perInch, photoInches, printDpi, shaped, withBorder, withPhoto, type Paper, type Size } from './paper';
   import XMark from './XMark.svelte';
 
   type Ratio = 'even' | [number, number] | null;
@@ -27,6 +31,8 @@
   let { paper, photo, onpaper, sizing = $bindable(), ratio = $bindable(), unit, onunit }: Props = $props();
 
   const inches = $derived(inchesOf(paper, photo));
+  const image = $derived(photoInches(paper, photo));
+  const border = $derived(borderInches(paper, photo));
   const lit = $derived(paper.border.some((b) => b > 0) || !!paper.inches);
   const dpi = $derived(Math.round(paper.dpi ?? DPI));
   const real = $derived(Math.round(printDpi(paper, photo)));
@@ -61,16 +67,29 @@
     if (r) onpaper(shaped(paper, photo, r));
   }
   /** A number typed; what is no number is put back. */
-  function typed(box: HTMLInputElement, what: 'w' | 'h' | 'dpi') {
+  type Field = 'w' | 'h' | 'dpi' | 'image w' | 'image h' | 'border';
+  const shown = (what: Field): string => {
+    if (what === 'dpi') return String(dpi);
+    if (what === 'border') return border === null ? '' : num(border);
+    return num(what === 'w' || what === 'h' ? inches[what] : image[what === 'image w' ? 'w' : 'h']);
+  };
+  function typed(box: HTMLInputElement, what: Field) {
     const v = parseFloat(box.value.replace(',', '.'));
-    if (v > 0 && what === 'dpi') onpaper({ ...paper, dpi: Math.min(2400, Math.max(30, Math.round(v))) });
+    const side = Math.min(200, Math.max(0.5, unit === 'cm' ? v / 2.54 : v));
+    // The number it already shows is no change.
+    if (box.value === shown(what)) return;
+    if (what === 'border') {
+      if (v >= 0) {
+        ratio = null;
+        onpaper(withBorder(paper, photo, Math.min(100, unit === 'cm' ? v / 2.54 : v)));
+      }
+    } else if (v > 0 && what === 'dpi') onpaper({ ...paper, dpi: Math.min(2400, Math.max(30, Math.round(v))) });
+    else if (v > 0 && (what === 'image w' || what === 'image h')) onpaper(withPhoto(paper, photo, what === 'image w' ? 'w' : 'h', side));
     else if (v > 0) {
-      const side = Math.min(200, Math.max(0.5, unit === 'cm' ? v / 2.54 : v));
       ratio = null;
       onpaper(onPaper(paper, photo, what === 'w' ? side : inches.w, what === 'h' ? side : inches.h));
     }
-    const now = inchesOf(paper, photo);
-    box.value = what === 'dpi' ? String(Math.round(paper.dpi ?? DPI)) : num(now[what]);
+    box.value = shown(what);
   }
   const enter = (e: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
     if (e.key !== 'Enter') return;
@@ -79,14 +98,19 @@
   };
 </script>
 
-{#snippet field(what: 'w' | 'h' | 'dpi', value: string, label: string)}
-  <input type="text" inputmode={what === 'dpi' ? 'numeric' : 'decimal'} {value} aria-label={label} onfocus={(e) => e.currentTarget.select()} onchange={(e) => typed(e.currentTarget, what)} onkeydown={enter} autocomplete="off" spellcheck="false" />
+{#snippet field(what: Field, label: string)}
+  <input type="text" inputmode={what === 'dpi' ? 'numeric' : 'decimal'} value={shown(what)} placeholder={what === 'border' ? 'uneven' : undefined} aria-label={label} onfocus={(e) => e.currentTarget.select()} onchange={(e) => typed(e.currentTarget, what)} onkeydown={enter} autocomplete="off" spellcheck="false" />
 {/snippet}
 
 {#if sizing}
   <div class="size">
-    {@render field('w', num(inches.w), 'Width')}<span>x</span>{@render field('h', num(inches.h), 'Height')}
+    <b>Image</b>{@render field('image w', 'Image width')}<span>x</span>{@render field('image h', 'Image height')}
+    <span class="grow"></span>
+    <b class="own">Border</b>{@render field('border', 'Border')}
     <button class="plain unit" onclick={() => onunit(unit === 'in' ? 'cm' : 'in')} title="Inches or centimeters">{unit}</button>
+  </div>
+  <div class="size">
+    <b>Canvas</b>{@render field('w', 'Canvas width')}<span>x</span>{@render field('h', 'Canvas height')}
     <span class="grow"></span>
     <button
       class={['raised glow lock', { lit: paper.inches }]}
@@ -98,7 +122,7 @@
     >
       {#if paper.inches}<Lock size={17} strokeWidth={1.75} />{:else}<LockOpen size={17} strokeWidth={1.75} />{/if}
     </button>
-    {@render field('dpi', String(dpi), 'Dots per inch')}<span>dpi</span>
+    {@render field('dpi', 'Dots per inch')}<span class="end">dpi</span>
   </div>
   <div class="ratios" {@attach hoverScroll}>
     <div class="segmented" role="radiogroup" aria-label="Ratio">
@@ -127,6 +151,28 @@
     align-items: center;
     gap: 6px;
     font-size: 0.95rem;
+  }
+
+  /* The two rows' sizes stand under each other, and their ends too. */
+  .size b {
+    flex: none;
+    width: 54px;
+    font-weight: 500;
+  }
+
+  .size .own {
+    width: auto;
+  }
+
+  .unit,
+  .end {
+    flex: none;
+    width: 32px;
+    text-align: center;
+  }
+
+  input::placeholder {
+    font-size: 0.8rem;
   }
 
   /* 16 px, or iOS zooms the page to it. */

@@ -44,7 +44,9 @@
     { id: 'perspective', label: 'Perspective', verb: 'Tilt the' },
     ...(host.setCropPaper ? [{ id: 'canvas' as const, label: 'Canvas', verb: '' }] : []),
   ]);
-  let mode = $state<Mode>('crop');
+  /** What it was opened for: something on the canvas, by its key. */
+  const first = untrack(() => host.cropping?.open ?? null);
+  let mode = $state<Mode>(first === null ? 'crop' : 'canvas');
 
   // Before the app knows the photo's size no frame is drawn, rather than a
   // square one.
@@ -347,7 +349,7 @@
   let sizing = $state(false);
   let frameRatio = $state<'even' | [number, number] | null>(null);
   /** The shape or text in hand. */
-  let item = $state<string | null>(null);
+  let item = $state<string | null>(first);
   let arm = $state<'rect' | 'ellipse' | 'loop' | null>(null);
   let lifted = $state(false);
   const setPaper = (p: Paper) => host.setCropPaper?.(p);

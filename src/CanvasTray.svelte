@@ -16,13 +16,15 @@
   import Square from '@lucide/svelte/icons/square';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Type from '@lucide/svelte/icons/type';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
+  import { CrossWait } from './crosswait';
   import { EdgeScroll } from './edgescroll';
   import { tip } from './hold';
   import { changed, copied, hangs, isInside, itemKey, overPhoto, put, runName, runsOf, stepKey, thingAt, type Layers, type Spot, type Thing, type View } from './layers';
   import { newText } from './letters';
   import { ifLost } from './letgo';
   import { itemName, paperShares, type Item, type Size } from './paper';
+  import { toTop } from './scroll';
   import ShapeCard from './ShapeCard.svelte';
   import Swatches from './Swatches.svelte';
   import TextCard from './TextCard.svelte';
@@ -65,6 +67,9 @@
     if (open === null) return;
     background = false;
     if (isInside(open)) unfolded = true;
+    // Its card comes to the top, picked here or on the picture.
+    const key = open;
+    void tick().then(() => open === key && toTop(list?.querySelector(`[data-row="${CSS.escape(key)}"]`)));
   });
 
   const SHAPES: { id: Arm; name: string; Icon: typeof Square }[] = [
@@ -132,10 +137,18 @@
     const id = mine < 0 ? freshId() : was.steps[mine].id;
     const pane = list.closest<HTMLElement>('.scroll-well');
     const edge = new EdgeScroll();
+    const cross = new CrossWait();
+    let waiting = false;
     let [y, raf, last] = [e.clientY, 0, ''];
 
     const box = (key: string) => list.querySelector(`[data-row="${CSS.escape(key)}"]`)?.getBoundingClientRect();
     const past = (r: DOMRect | undefined) => !!r && y > r.top + r.height / 2;
+
+    /** How far `y` is past the photo's edge that is nearest. */
+    function past_() {
+      const [head, all] = [box('photo'), list.querySelector('[data-photo]')?.getBoundingClientRect()];
+      return head && all ? Math.min(Math.abs(y - (head.top + head.height / 2)), Math.abs(y - all.bottom)) : 0;
+    }
 
     /** Where a row at `y` goes. */
     function spot(): Spot | null {
@@ -160,8 +173,14 @@
 
     function frame() {
       raf = requestAnimationFrame(frame);
-      if (pane) edge.step(pane, y);
+      if (pane && !waiting) edge.step(pane, y);
       const to = spot();
+      // Into the photo or out of it: held there a moment.
+      const over = !!to && held !== null && isInside(held) !== to.inside;
+      waiting = over && !cross.may(String(to.inside), past_(), edge.moving);
+      if (waiting) return;
+      if (over) edge.reset();
+      else cross.reset();
       const now = to && `${to.inside} ${to.at}`;
       if (!to || now === last) return;
       last = now!;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxOf, drawnShape, fileSize, hits, inchesOf, itemName, locked, moved, noPaper, onPaper, opened, paperShares, perInch, placed, printDpi, pulled, resized, samePaper, shaped, tidied, type Paper, type Words } from './paper';
+import { borderInches, boxOf, drawnShape, fileSize, hits, inchesOf, itemName, locked, moved, noPaper, onPaper, opened, paperShares, perInch, photoInches, placed, printDpi, pulled, resized, samePaper, shaped, tidied, withBorder, withPhoto, type Paper, type Words } from './paper';
 
 const photo = { w: 9000, h: 6000 };
 const with_ = (p: Partial<Paper>): Paper => ({ ...noPaper(), ...p });
@@ -81,6 +81,34 @@ describe('the size', () => {
   });
 });
 
+describe('the image and its border', () => {
+  const at = (p: Paper) => ({ image: photoInches(p, photo).w, border: borderInches(p, photo), canvas: inchesOf(p, photo) });
+
+  it('are typed one at a time, and the canvas follows', () => {
+    const six = withPhoto(with_({}), photo, 'w', 6);
+    expect(at(six)).toEqual({ image: 6, border: 0, canvas: { w: 6, h: 4 } });
+    const framed = withBorder(six, photo, 0.5);
+    expect(at(framed).canvas.w).toBeCloseTo(7);
+    expect(at(framed).canvas.h).toBeCloseTo(5);
+    // Another image size: half an inch all round is still half an inch.
+    const nine = withPhoto(framed, photo, 'h', 6);
+    expect(at(nine).image).toBeCloseTo(9, 3);
+    expect(at(nine).border).toBeCloseTo(0.5, 3);
+    expect(at(nine).canvas.h).toBeCloseTo(7, 3);
+  });
+
+  it('keeps the image as it is with the pixels held', () => {
+    const p = withBorder(with_({}), photo, 1);
+    expect(p.inches).toBeUndefined();
+    expect(at(p).image).toBe(30);
+    expect(at(p).border).toBeCloseTo(1);
+  });
+
+  it('has no one width when the sides differ', () => {
+    expect(borderInches(with_({ border: [0.1, 0.1, 0.1, 0.2] }), photo)).toBeNull();
+  });
+});
+
 describe('what is saved', () => {
   it('is nothing for an empty canvas', () => {
     expect(tidied(noPaper())).toBeUndefined();
@@ -121,6 +149,10 @@ describe('items', () => {
   it('are named by what they say', () => {
     expect(itemName(text)).toBe('Slow water');
     expect(itemName({ ...text, words: '\n- ' })).toBe('Text');
+    // Short ones whole, long ones by two words, or by as much of them as fits.
+    expect(itemName({ ...text, words: 'A day at the sea' })).toBe('A day at the sea');
+    expect(itemName({ ...text, words: '# Happy birthday to all of you' })).toBe('Happy birthday...');
+    expect(itemName({ ...text, words: 'Donaudampfschifffahrtsgesellschaft' })).toBe('Donaudampfschifffa...');
     expect(itemName({ kind: 'photo' })).toBe('Photo');
   });
 });
