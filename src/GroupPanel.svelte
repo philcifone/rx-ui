@@ -5,6 +5,7 @@
   // app can do with it (`foot`) and Ungroup. A list item: it goes in the list
   // of cards.
   import type { Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { count, type Noun } from './words';
@@ -31,13 +32,15 @@
     blend: Snippet;
     /** Under the cards, on Ungroup's line: the app's own. */
     foot?: Snippet;
+    /** On the header: held, Edit mode with the group in the hand (liftInto). */
+    lift?: Attachment<HTMLElement>;
   }
 
-  let { noun, name, num = '', size, open, onfold, off, onswitch, opacity, onungroup, badge, children, blend, foot }: Props = $props();
+  let { noun, name, num = '', size, open, onfold, off, onswitch, opacity, onungroup, badge, children, blend, foot, lift }: Props = $props();
 </script>
 
 <li class={['panel', { off }]} aria-label="Group {name}{num}">
-  <div class="ghead">
+  <div class="ghead" {@attach lift}>
     <button class="name" onclick={onfold} aria-expanded={open} title={open ? 'Fold the group' : 'Open the group'}>
       <span class="chev">{#if open}<ChevronDown size={16} strokeWidth={1.75} />{:else}<ChevronRight size={16} strokeWidth={1.75} />{/if}</span>
       <span class="serif label">{name}{#if num}<span class="num">{num}</span>{/if}</span>
@@ -68,7 +71,17 @@
     box-shadow: var(--well);
     border-radius: calc(var(--radius-lg) + 4px);
     padding: 6px 8px;
-    transition: opacity 0.2s;
+    transition:
+      opacity 0.2s,
+      transform 0.15s;
+  }
+
+  /* Held, it sinks a little, as a card does. */
+  .panel:has(> .ghead:global(.pressing)) {
+    transform: scale(0.98);
+    transition:
+      opacity 0.2s,
+      transform 0.45s ease-in;
   }
 
   .panel.off {
@@ -81,6 +94,10 @@
     gap: 6px;
     padding-left: 4px;
     min-width: 0;
+    /* Holding it is a gesture: no selected text or system menu. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 
   .name {

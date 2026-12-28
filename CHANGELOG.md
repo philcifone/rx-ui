@@ -9,6 +9,8 @@ before 1.0, a change that breaks an import bumps the middle number.
   green panel. Its switch is the cards' lit key. Its opacity and Add mask are on one line
   under its name, above the cards. New: `foot` on `GroupPanel`, for the app's own keys
   beside Ungroup, and `--tray-ink` in `depth.css`. Nothing for the app to do.
+- **A group's header can be held** for Edit mode, with the group in the hand, as a card's.
+  **The app's part:** `lift` on `GroupPanel`: `liftInto({ kind: 'group', id }, …)`.
 
 ## 0.10.0 (2026-12-27)
 
