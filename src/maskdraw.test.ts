@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import cases from './fixtures/masks.json';
 import parts from './fixtures/parts.json';
 import type { Lists } from './lists';
+import { letters, type Drawn, type Text } from './letters';
 import type { Mask } from './mask';
 import { Picture } from './maskcolor';
 import { cut, drawMask, drawStroke, joinStroke, type Box, type Layer } from './maskdraw';
@@ -95,7 +96,12 @@ describe('parts that read the photo, or the setlist\'s lists, are the engine\'s'
   for (const c of parts.cases) {
     const mask = c.mask as unknown as Mask;
     const reads = { lists: { masks: c.masks, pieces: c.pieces } as unknown as Lists, picture: () => picture };
-    it(c.name, () => {
+    it(c.name, async () => {
+      if ('letters' in c) {
+        letters.from({ fonts: async () => [], draw: async () => [c.letters as Drawn] });
+        letters.of(mask.op![0] as unknown as Text);
+        await new Promise((r) => setTimeout(r));
+      }
       expect(worst(drawMask(mask, all, all, all, reads).v, c.values)).toBeLessThan(LEVEL);
     });
     it(`${c.name}: a part of it is the same as the whole there`, () => {

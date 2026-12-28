@@ -13,6 +13,8 @@
 // the stack, where they act as limits on everything else. Recipes written
 // by hand can still order them any way they like.
 
+import type { Text } from './letters';
+import { newText } from './letters';
 import type { Lists } from './lists';
 import { count, type Noun } from './words';
 import { niceAngle } from './shapes';
@@ -65,6 +67,8 @@ export type MaskOp = MaskCommon &
     /** The pixels near a few colors picked from the photo; `original` picks
      *  from the photo itself, not the picture as it reaches the step. */
     | { shape: 'color'; color?: ColorPin[]; original?: boolean }
+    /** Letters: `at` is their box's top left; sizes are shares of the longer side. */
+    | ({ shape: 'text' } & Text)
     /** One of the setlist's named masks, counted from 1. */
     | { shape: 'mask'; mask: number }
     /** A piece of the photo, counted from 1: its copies, its original, or both. */
@@ -100,7 +104,7 @@ export type MaskShape = MaskOp['shape'];
 
 /** The kinds the add menu starts. A `loop` is a path once it is drawn; a
  *  `radial` is only found in older setlists, an ellipse having replaced it. */
-export type NewShape = 'brush' | 'loop' | 'path' | 'linear' | 'ellipse' | 'rect' | 'color' | 'brightness';
+export type NewShape = 'brush' | 'loop' | 'path' | 'linear' | 'ellipse' | 'rect' | 'text' | 'color' | 'brightness';
 
 /** A part that uses one of the setlist's named masks, or a piece. */
 export type Reference = Extract<MaskOp, { shape: 'mask' | 'piece' }>;
@@ -216,6 +220,7 @@ export const SHAPE_LABEL: Record<MaskShape, string> = {
   brightness: 'Brightness',
   ellipse: 'Ellipse',
   color: 'Color range',
+  text: 'Letters',
   mask: 'Mask',
   piece: 'Piece',
 };
@@ -235,6 +240,7 @@ export function partName(op: MaskOp, lists: Lists = {}): string {
 export function drawn(op: MaskOp): boolean {
   if (op.shape === 'brush') return op.stroke.length > 0;
   if (op.shape === 'path') return op.points.length > 2;
+  if (op.shape === 'text') return !!op.words.trim();
   return op.shape !== 'color' || !!op.color?.length;
 }
 
@@ -261,6 +267,8 @@ export function opDetail(op: MaskOp): string {
       const n = op.color?.length ?? 0;
       return n === 0 ? 'no colors yet' : `${n} ${n === 1 ? 'color' : 'colors'}`;
     }
+    case 'text':
+      return op.words.trim().split('\n')[0].slice(0, 40) || 'no words yet';
     case 'rect':
     case 'ellipse':
       return op.angle ? `turned ${Math.round(op.angle)}\u00b0` : '';
@@ -294,6 +302,8 @@ export function newComponent(start: Start, aspect: number, others: number): Mask
       return { shape: 'ellipse', mode: 'add', center: [0.5, 0.5], size: [0.4, 0.4] };
     case 'rect':
       return { shape: 'rect', mode: 'add', center: [0.5, 0.5], size: share(0.5, 0.5) };
+    case 'text':
+      return { shape: 'text', mode: 'add', ...newText('Text', aspect, 1), size: 0.2, at: [0.1, 0.35], font: 'anton' };
     case 'color':
       return { shape: 'color', mode: others > 0 ? 'intersect' : 'add', original: true };
     case 'brightness':
@@ -688,6 +698,8 @@ export function toPhoto(op: MaskOp, f: PhotoFrame): MaskOp {
     case 'rect':
     case 'ellipse':
       return { ...op, center: pt(op.center), size: [roundCoord(op.size[0] / f.sl), roundCoord(op.size[1] / f.sl)] };
+    case 'text':
+      return { ...op, at: pt(op.at), size: roundCoord(op.size / f.sl), width: roundCoord(op.width / f.sl) };
     default:
       // The rest start empty, or have no place.
       return op;

@@ -115,11 +115,11 @@ export class MaskView {
     return dirty;
   }
 
-  /** Another picture to read came: what reads one is drawn again. */
+  /** Another picture to read came, or letters: what reads them is drawn again. */
   reread(): void {
     const lists = this.reads().lists;
     this.parts.forEach((p, i) => {
-      if (partsIn([this.ops[i]], lists).some((op) => op.shape === 'brightness' || op.shape === 'color')) p.key = '';
+      if (partsIn([this.ops[i]], lists).some((op) => op.shape === 'brightness' || op.shape === 'color' || op.shape === 'text')) p.key = '';
     });
     this.update(this.ops, this.invert);
   }

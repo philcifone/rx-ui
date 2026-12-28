@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use glitchrx_core::collage::Piece;
 use glitchrx_core::mask::{Area, Listed, Lists, Mask, Original, Pixels, Reads};
+use glitchrx_core::text::Text;
 use serde_json::{Value, json};
 
 const W: usize = 48;
@@ -78,6 +79,8 @@ fn main() {
             piece(json!([{"offset": [0.2, 0.1], "scale": 1.5, "angle": 90.0}]))),
         ("a piece where it came from", one(json!({"shape": "piece", "mode": "add", "piece": 1, "which": "original"})), coat.clone(),
             piece(json!([{"offset": [0.2, 0.1]}]))),
+        ("letters, with holes and a soft edge", one(json!({"shape": "text", "mode": "add", "words": "**Bo8** &", "font": "young-serif",
+            "size": 0.4, "at": [0.05, 0.1], "width": 0.95, "feather": 0.01})), json!([]), json!([])),
     ];
 
     let rgb = picture();
@@ -93,7 +96,12 @@ fn main() {
             let reads = Reads { step: Some(Pixels::new(area, &rgb)), original: Some(Arc::as_ref(&original)) };
             let v = m.render_area(area, reads, &|| false).expect(name);
             let v: Vec<f64> = v.iter().map(|&v| (v as f64 * 1e5).round() / 1e5).collect();
-            json!({"name": name, "mask": mask, "masks": masks, "pieces": pieces, "values": v})
+            let mut case = json!({"name": name, "mask": mask, "masks": masks, "pieces": pieces, "values": v});
+            // Letters come with their outline, as the app's server gives it.
+            if let Ok(t) = serde_json::from_value::<Text>(mask["op"][0].clone()) {
+                case["letters"] = json!({"sketch": t.sketch(), "missing": ""});
+            }
+            case
         })
         .collect();
     println!("{}", json!({"w": W, "h": H, "rgb": rgb, "cases": out}));
