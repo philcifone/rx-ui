@@ -10,7 +10,7 @@
   // (tapped twice, all of it shows again). With a shape armed, a drag draws it.
   import type { Snippet } from 'svelte';
   import { letters } from './letters';
-  import { boxOf, drawnShape, evened, hits, inchText, inchesOf, moved, opened, paperRect, placed, printDpi, pulled, resized, shaped, type Drawing, type Paper, type Rect, type Side, type Size, type Words } from './paper';
+  import { boxOf, drawnShape, evened, hits, inchText, inchesOf, moved, paperRect, placed, printDpi, pulled, resized, shaped, type Drawing, type Paper, type Rect, type Side, type Size, type Words } from './paper';
   import PaperLayer from './PaperLayer.svelte';
   import type { Pt } from './shapes';
 
@@ -118,7 +118,7 @@
     down.set(e.pointerId, p);
     if (down.size === 2) {
       undo();
-      pinch = { paper: opened(paper), frame, view: { ...view }, ...apart() };
+      pinch = { paper: $state.snapshot(paper) as Paper, frame, view: { ...view }, ...apart() };
       return;
     }
     if (down.size > 2) return;

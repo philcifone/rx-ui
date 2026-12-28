@@ -349,9 +349,11 @@
   let arm = $state<'rect' | 'ellipse' | 'loop' | null>(null);
   let lifted = $state(false);
   const setPaper = (p: Paper) => host.setCropPaper?.(p);
-  /** Wide enough for the list to stand beside the stage. */
+  /** The list stands beside the stage where there is room, and on a phone held
+   *  sideways, where under it the picture would have none. */
   let wide = $state(0);
-  const beside = $derived(wide >= 860);
+  let tall = $state(0);
+  const beside = $derived(wide >= 860 || (wide >= 560 && wide > tall * 1.3));
 
   /** Cancel asks first, if there is something to lose. */
   let asking = $state(false);
@@ -470,7 +472,7 @@
 {/snippet}
 
 <!-- The stage's own gestures (zoom, hold for the original) stay out. -->
-<div class="crop" bind:clientWidth={wide} onpointerdown={(e) => e.stopPropagation()} role="presentation">
+<div class="crop" bind:clientWidth={wide} bind:clientHeight={tall} onpointerdown={(e) => e.stopPropagation()} role="presentation">
   <div class="top">
   <div class="area" bind:this={area} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
     <div class="room" bind:clientWidth={aw} bind:clientHeight={ah}>
@@ -662,7 +664,7 @@
   aside {
     flex: none;
     box-sizing: border-box;
-    width: 340px;
+    width: min(340px, 45%);
     padding: calc(12px + var(--crop-head, env(safe-area-inset-top))) 14px 12px;
     overflow-y: auto;
     border-left: var(--hairline);

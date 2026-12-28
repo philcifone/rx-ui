@@ -82,11 +82,14 @@ export function drawPaper(ctx: CanvasRenderingContext2D, p: Paper, on: Rect, sid
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
-  if (side === 'under') {
-    ctx.fillStyle = p.color;
-    ctx.fill();
-  }
   ctx.clip();
+  if (side === 'under') {
+    // Where there is no border it stays a little under the picture, whose soft
+    // edge would show it as a hairline.
+    const [l, t, rr, b] = p.border.map((v) => (v ? 0 : 1));
+    ctx.fillStyle = p.color;
+    ctx.fillRect(r.x + l, r.y + t, r.w - l - rr, r.h - t - b);
+  }
   const items = p.item ?? [];
   for (const it of layers(items)[side]) {
     if (it.kind === 'shape') drawShape(ctx, it, on);
