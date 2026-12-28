@@ -5,6 +5,8 @@
   // or adding one, opens the mask screen (MaskScreen), where they are worked
   // on. With no parts there is no mask: the step shows everywhere.
   //
+  // A group's, over its cards, is one line: the opacity and Add mask.
+  //
   // The mask is one of the photo's (Masks), by name. The trash can asks: off this
   // step, or, if nothing else uses it, gone from Masks too.
   import Copy from '@lucide/svelte/icons/copy';
@@ -36,6 +38,8 @@
   }
   let { host, id, mask, opacity, onopacity, usable, what = 'step', maskable = true }: Props = $props();
 
+  /** On one line. */
+  const tight = $derived(what === 'group');
   const ops = $derived(mask?.op ?? []);
   const number = $derived(listedAs(mask));
   const removals = $derived([
@@ -74,7 +78,12 @@
   />
 {/snippet}
 
+{#snippet addKey()}
+  <AddMaskKey bind:open={adding} lit={inUse(mask)} disabled={!usable} title="Add mask: choose where this {what} shows" />
+{/snippet}
+
 <section class="blend" aria-label="Opacity and mask">
+  <div class={{ line: tight }}>
   <SliderRow
     name="Opacity"
     pos={Math.round(opacity * 100)}
@@ -90,6 +99,9 @@
       host.commit();
     }}
   />
+  {#if tight && (maskable || mask)}{@render addKey()}{/if}
+  </div>
+  {#if tight && adding}{@render add()}{/if}
 
   {#if mask}
     <MaskParts
@@ -101,9 +113,9 @@
       onremove={number ? undefined : (i) => host.removeMaskOps(id, [i])}
     />
   {/if}
-  {#if maskable || mask}
+  {#if tight ? ops.length : maskable || mask}
   <div class="row actions">
-    <AddMaskKey bind:open={adding} lit={inUse(mask)} disabled={!usable} title="Add mask: choose where this {what} shows" />
+    {#if !tight}{@render addKey()}{/if}
     <span class="said dim" aria-live="polite">{copied}</span>
     {#if ops.length}
       <!-- While it asks, the question has the row. -->
@@ -116,7 +128,7 @@
     {/if}
   </div>
   {/if}
-  {#if adding}{@render add()}{/if}
+  {#if adding && !tight}{@render add()}{/if}
 </section>
 
 <style>
@@ -126,6 +138,16 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .line > :global(.slider-row) {
+    flex: 1;
   }
 
   .row {

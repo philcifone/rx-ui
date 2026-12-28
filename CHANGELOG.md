@@ -3,6 +3,15 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.11.0 (2026-12-27)
+
+- **A group is a tray,** sunk in the list with its cards standing in it, in place of the
+  green panel. Its switch is the cards' lit key. Its opacity and Add mask are on one line
+  under its name, above the cards. New: `foot` on `GroupPanel`, for the app's own keys
+  beside Ungroup, and `--tray-ink` in `depth.css`. Nothing for the app to do.
+- **A group's header can be held** for Edit mode, with the group in the hand, as a card's.
+  **The app's part:** `lift` on `GroupPanel`: `liftInto({ kind: 'group', id }, …)`.
+
 ## 0.10.0 (2026-12-27)
 
 - **Breaking: every mask is in Masks**, whoever asked for it. A step uses one from there;

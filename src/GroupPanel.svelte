@@ -1,10 +1,11 @@
 <script lang="ts">
-  // A group of the user's own: its cards on a green-tinted panel, under a
-  // header with its name, a fold, and one switch that leaves all of it out
-  // of the render. Below the cards, on a deeper green so it is not read as
-  // the last card's, how the group blends as one (MaskSection) and
-  // Ungroup. A list item: it goes in the list of cards.
+  // A group of the user's own: a tray sunk in the list, its cards standing in
+  // it. Above them its name, a fold, one key that leaves all of it out of
+  // the render, and how it blends as one (MaskSection); below them what the
+  // app can do with it (`foot`) and Ungroup. A list item: it goes in the list
+  // of cards.
   import type { Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { count, type Noun } from './words';
@@ -29,13 +30,17 @@
     children: Snippet;
     /** How it blends as one: its opacity and mask. */
     blend: Snippet;
+    /** Under the cards, on Ungroup's line: the app's own. */
+    foot?: Snippet;
+    /** On the header: held, Edit mode with the group in the hand (liftInto). */
+    lift?: Attachment<HTMLElement>;
   }
 
-  let { noun, name, num = '', size, open, onfold, off, onswitch, opacity, onungroup, badge, children, blend }: Props = $props();
+  let { noun, name, num = '', size, open, onfold, off, onswitch, opacity, onungroup, badge, children, blend, foot, lift }: Props = $props();
 </script>
 
 <li class={['panel', { off }]} aria-label="Group {name}{num}">
-  <div class={['ghead', { open }]}>
+  <div class="ghead" {@attach lift}>
     <button class="name" onclick={onfold} aria-expanded={open} title={open ? 'Fold the group' : 'Open the group'}>
       <span class="chev">{#if open}<ChevronDown size={16} strokeWidth={1.75} />{:else}<ChevronRight size={16} strokeWidth={1.75} />{/if}</span>
       <span class="serif label">{name}{#if num}<span class="num">{num}</span>{/if}</span>
@@ -45,29 +50,38 @@
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
     <label class="toggle" title={off ? 'Turn this group on' : 'Turn this group off'}>
-      <input class="switch" type="checkbox" checked={!off} onchange={onswitch} />
-      <span class="visually-hidden">Group enabled</span>
+      <!-- The cards' own switch: a hardware key on its side, lit while on. -->
+      <button class={['raised hk', { lit: !off }]} role="switch" aria-checked={!off} aria-label="Group enabled" onclick={onswitch}><i class="led"></i></button>
     </label>
   </div>
   {#if open}
+    <div class="tools">{@render blend()}</div>
     <ol class="inner">{@render children()}</ol>
-    <div class="tools">
-      {@render blend()}
-      <div class="gfoot">
-        <span class="grow"></span>
-        <button class="plain" onclick={onungroup} title="Keep the {noun.many}, drop the group">Ungroup</button>
-      </div>
+    <div class="gfoot">
+      {@render foot?.()}
+      <button class="plain ungroup" onclick={onungroup} title="Keep the {noun.many}, drop the group">Ungroup</button>
     </div>
   {/if}
 </li>
 
 <style>
   .panel {
-    background: color-mix(in srgb, var(--accent) 9%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+    --under: color-mix(in srgb, #000 var(--tray-ink), var(--pane, var(--bg)));
+    background: var(--under);
+    box-shadow: var(--well);
     border-radius: calc(var(--radius-lg) + 4px);
-    padding: 4px 6px 2px;
-    transition: opacity 0.2s;
+    padding: 6px 8px;
+    transition:
+      opacity 0.2s,
+      transform 0.15s;
+  }
+
+  /* Held, it sinks a little, as a card does. */
+  .panel:has(> .ghead:global(.pressing)) {
+    transform: scale(0.98);
+    transition:
+      opacity 0.2s,
+      transform 0.45s ease-in;
   }
 
   .panel.off {
@@ -78,13 +92,12 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 0 0 4px 2px;
+    padding-left: 4px;
     min-width: 0;
-  }
-
-  .ghead.open {
-    margin-bottom: 8px;
-    border-bottom: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    /* Holding it is a gesture: no selected text or system menu. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 
   .name {
@@ -151,37 +164,70 @@
     cursor: pointer;
   }
 
+  /* Its keys have the cards' face, not the dark floor's. */
+  .ghead,
+  .tools {
+    --under: var(--card);
+  }
+
+  .hk {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 26px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .led {
+    width: 20px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--fg) 24%, transparent);
+    transition:
+      background 0.1s,
+      box-shadow 0.1s;
+  }
+
+  .lit .led {
+    background: var(--accent);
+    box-shadow: 0 0 6px 1px var(--accent);
+  }
+
   .inner {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  /* In the tray, a card stands higher than in the list. */
+  .inner :global(article) {
+    box-shadow: var(--raised);
   }
 
   .tools {
-    margin-top: 8px;
-    padding: 0 12px;
-    --under: color-mix(in srgb, var(--accent) 13%, var(--card));
-    background: var(--under);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent),
-      var(--raised-low);
-    border-radius: var(--radius-lg);
-    --hairline: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    padding: 0 6px;
   }
 
-  /* It is first on its card: no rule above it. */
+  /* Right under the header: no rule above it, and less room. */
   .tools :global(.blend) {
     border-top: none;
+    padding: 2px 0 10px;
   }
 
   .gfoot {
     display: flex;
-    align-items: center;
-    border-top: var(--hairline);
-    padding: 2px 0;
+    flex-wrap: wrap;
+    align-items: start;
+    margin-top: 6px;
+  }
+
+  .ungroup {
+    margin-left: auto;
   }
 
   .gfoot .plain {
