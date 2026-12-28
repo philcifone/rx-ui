@@ -3,6 +3,15 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.13.0 (2026-12-28)
+
+- **The list's heading shows that the app is working** (`ListBar`): with `working`, its mark
+  and its line glow together, slowly. With `beat` too, the line is a heart monitor: beats
+  are drawn along it for as long as the work goes on, the mark glows with their spikes, and
+  the flat line sweeps back when it is done. Either finishes what it began, however short the
+  work. Pass the app's working signal; without them nothing changes. With reduced motion
+  the mark is lit and the line still.
+
 ## 0.12.0 (2026-12-28)
 
 - **The crop screen has a Canvas tab,** if the app has `setCropPaper` (`crophost.ts` says
