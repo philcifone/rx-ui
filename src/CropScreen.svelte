@@ -1,10 +1,11 @@
 <script lang="ts">
   // The crop screen, as in Photos: the whole photo with a frame over it, and
   // three modes. Crop: drag a corner to size the frame, the middle to move it
-  // and, free of a ratio, an edge to move that side; and turn the photo a
-  // quarter. Straighten and Perspective: sliders that turn and tilt the photo
-  // under the frame, showing around it, dimmed, what is cut away. Enter is
-  // Crop and Escape is Cancel.
+  // and, free of a ratio, an edge to move that side; turn the photo a quarter,
+  // or straighten it. Perspective: sliders that tilt the photo under the frame,
+  // showing around it, dimmed, what is cut away. Canvas (where the app has one):
+  // a border round what is left, its print size, and shapes and text on it
+  // (CanvasStage, CanvasSize, CanvasTray). Enter is Crop and Escape is Cancel.
   //
   // The frame is worked out in the photo's own whole pixels, so a ratio
   // holds to the pixel whatever the screen size, and is stored as shares of
@@ -26,26 +27,33 @@
   import type { CropHost } from './crophost';
   import SliderRow from './SliderRow.svelte';
   import { MAX_LINES, invert, isLevel, mapLine, matrix3d, mul, scaled, spinMatrix, tiltMatrix, type Line, type Mat, type Tilt } from './tilt';
+  import CanvasSize from './CanvasSize.svelte';
+  import CanvasStage from './CanvasStage.svelte';
+  import CanvasTray from './CanvasTray.svelte';
   import ConfirmKeys from './ConfirmKeys.svelte';
+  import { idOf, stepKey, viewOf, type Layers } from './layers';
+  import { noPaper, type Paper } from './paper';
   import XMark from './XMark.svelte';
 
   let { host }: { host: CropHost } = $props();
 
-  type Mode = 'crop' | 'straighten' | 'perspective';
+  type Mode = 'crop' | 'perspective' | 'canvas';
   /** The modes, and what each does to the photo or the result. */
-  const MODES: { id: Mode; label: string; verb: string }[] = [
+  const MODES = $derived<{ id: Mode; label: string; verb: string }[]>([
     { id: 'crop', label: 'Crop', verb: 'Crop the' },
-    { id: 'straighten', label: 'Straighten', verb: 'Straighten the' },
     { id: 'perspective', label: 'Perspective', verb: 'Tilt the' },
-  ];
-  let mode = $state<Mode>('crop');
+    ...(host.setCropPaper ? [{ id: 'canvas' as const, label: 'Canvas', verb: '' }] : []),
+  ]);
+  /** What it was opened for: something on the canvas, by its key. */
+  const first = untrack(() => host.cropping?.open ?? null);
+  let mode = $state<Mode>(first === null ? 'crop' : 'canvas');
 
   // Before the app knows the photo's size no frame is drawn, rather than a
   // square one.
   const W = $derived(host.cropSize?.w ?? 1);
   const H = $derived(host.cropSize?.h ?? 1);
 
-  // The area the photo is fitted into, measured. In Straighten and
+  // The area the photo is fitted into, measured. In
   // Perspective there is room around it, for what the tilt cuts away: the
   // frame stays put as a slider moves, where fitting the moved photo's
   // outline would zoom under the finger.
@@ -53,7 +61,7 @@
   let ah = $state(0);
   const PAD = 22;
   const MARGIN = 0.14;
-  const room = $derived(mode === 'crop' ? 1 : 1 + 2 * MARGIN);
+  const room = $derived(mode === 'perspective' ? 1 + 2 * MARGIN : 1);
   const scale = $derived(Math.max(1e-6, Math.min((aw - 2 * PAD) / (W * room), (ah - 2 * PAD) / (H * room))));
   const img = $derived({ x: (aw - W * scale) / 2, y: (ah - H * scale) / 2, w: W * scale, h: H * scale });
 
@@ -139,6 +147,22 @@
     portrait = !portrait;
     queueMicrotask(() => fitRatio(ratio));
   }
+
+  // Straightening: a finer grid, and what the turn cuts away, while it moves.
+  let straightening = $state(false);
+  let settled: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    void host.cropTilt.angle;
+    if (untrack(() => mode) !== 'crop' || !opened) return;
+    straightening = true;
+    clearTimeout(settled);
+    settled = setTimeout(() => (straightening = false), 900);
+  });
+  let opened = false;
+  $effect(() => {
+    opened = true;
+    return () => clearTimeout(settled);
+  });
 
   /** The photo as it came. */
   function reset() {
@@ -255,6 +279,10 @@
   function toMode(m: Mode) {
     if (m !== 'perspective') stopDrawing();
     mode = m;
+    item = arm = null;
+    lifted = false;
+    // With no border there is nothing else to do yet.
+    sizing = m === 'canvas' && paper.border.every((b) => !b) && !paper.inches && (paper.item ?? []).length < 2 && !layers.steps.some((s) => s.it);
   }
 
   const hint = $derived(
@@ -312,16 +340,53 @@
   }
 
   // ---------------------------------------------------------------------
+  // The canvas. Its parts share what is in hand.
+
+  const paper = $derived<Paper>(host.cropping?.paper ?? noPaper());
+  const finished = $derived(host.paperPicture ?? null);
+  const bare = $derived(host.paperSize ?? { w: px.w, h: px.h });
+  const unit = $derived(host.paperUnit ?? 'in');
+  let sizing = $state(false);
+  let frameRatio = $state<'even' | [number, number] | null>(null);
+  /** The shape or text in hand. */
+  let item = $state<string | null>(first);
+  let arm = $state<'rect' | 'ellipse' | 'loop' | null>(null);
+  let lifted = $state(false);
+  const setPaper = (p: Paper) => host.setCropPaper?.(p);
+  /** What is on the canvas and what is in the photo, one list to the parts here. */
+  const layers = $derived<Layers>({ paper, steps: host.cropSteps ?? [] });
+  const view = $derived(
+    host.setCropSteps && host.cropSize && host.cropping ? viewOf({ w: W, h: H }, host.stepTilt ?? tiltMatrix(host.cropTilt, W, H), cropRect(host.cropping.rect, W, H), bare) : null,
+  );
+  function setLayers(l: Layers, done: boolean) {
+    if (l.paper !== paper) setPaper(l.paper);
+    if (l.steps !== layers.steps || (done && l.steps.some((s) => s.it))) host.setCropSteps?.(l.steps, done);
+  }
+  /** Said on the stage for a moment. */
+  let told = $state('');
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  function tell(what: string) {
+    told = what;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => (told = ''), 3500);
+  }
+  $effect(() => () => clearTimeout(quiet));
+  /** The list stands beside the stage where there is room, and on a phone held
+   *  sideways, where under it the picture would have none. */
+  let wide = $state(0);
+  let tall = $state(0);
+  const beside = $derived(wide >= 860 || (wide >= 560 && wide > tall * 1.3));
 
   /** Cancel asks first, if there is something to lose. */
   let asking = $state(false);
 
   function key(e: KeyboardEvent) {
     // A value being typed: Enter is its own.
-    const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range';
+    const typing = (e.target instanceof HTMLInputElement && e.target.type !== 'range') || e.target instanceof HTMLTextAreaElement;
     if (e.key === 'Enter' && !typing) {
       e.preventDefault();
-      host.applyCrop();
+      if (mode === 'canvas' && sizing) sizing = false;
+      else host.applyCrop();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (host.cropDirty && !asking) asking = true;
@@ -367,7 +432,7 @@
 {#snippet photo()}
   {#if drawn}
     <div
-      class={['photo', { cut: mode === 'crop' }]}
+      class={['photo', { cut: mode === 'crop' && !straightening }]}
       style:left="{img.x}px"
       style:top="{img.y}px"
       style:width="{img.w}px"
@@ -412,14 +477,39 @@
   {/if}
 {/snippet}
 
+{#snippet tray()}
+  <CanvasTray {layers} {view} photo={bare} onlayers={setLayers} ontell={tell} noun={host.noun} bind:open={item} bind:arm bind:lifted disabled={sizing} />
+{/snippet}
+
+{#snippet kept(at: { w: number; h: number })}
+  <!-- What the frame keeps, tilted; or the finished picture itself. -->
+  {#if finished}
+    <img class="whole" src={finished.url} alt="" draggable="false" />
+  {:else if drawn && r.w && r.h}
+    {const k = $derived(at.w / (r.w * scale))}
+    <div class="photo" style:transform="scale({k}) translate({-r.x * scale}px, {-r.y * scale}px)">
+      <img src={drawn.url} alt="" draggable="false" style:width="{drawn.w}px" style:height="{drawn.h}px" style:transform={drawn.transform} />
+    </div>
+  {/if}
+{/snippet}
+
 <!-- The stage's own gestures (zoom, hold for the original) stay out. -->
-<div class="crop" onpointerdown={(e) => e.stopPropagation()} role="presentation">
+<div class="crop" bind:clientWidth={wide} bind:clientHeight={tall} onpointerdown={(e) => e.stopPropagation()} role="presentation">
+  <div class="top">
   <div class="area" bind:this={area} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
     <div class="room" bind:clientWidth={aw} bind:clientHeight={ah}>
-      {@render photo()}
-      {#if host.cropSize}
+      {#if mode === 'canvas'}
+        {#if host.cropSize}
+          <CanvasStage {layers} {view} photo={bare} onlayers={setLayers} note={told} ontell={tell} {sizing} ratio={frameRatio} bind:open={item} bind:arm {lifted} {unit} held={host.heldStep ? { key: stepKey(host.heldStep.uid), opacity: host.heldStep.opacity } : null} onhold={(key) => host.holdCropStep?.(key === null ? null : idOf(key))}>
+            {#snippet children(at)}{@render kept(at)}{/snippet}
+          </CanvasStage>
+        {/if}
+      {:else}
+        {@render photo()}
+      {/if}
+      {#if host.cropSize && mode !== 'canvas'}
         <div
-          class={['frame', { fine: mode === 'straighten' }]}
+          class={['frame', { fine: mode === 'crop' && straightening }]}
           style:left="{frame.x}px"
           style:top="{frame.y}px"
           style:width="{frame.w}px"
@@ -478,9 +568,11 @@
       </Magnifier>
     </div>
   </div>
+  {#if mode === 'canvas' && beside}<aside class="scroll-well">{@render tray()}</aside>{/if}
+  </div>
 
   <div class="bar">
-    {#if host.setCropResult}
+    {#if host.setCropResult && mode !== 'canvas'}
       <div class="row">
         <span class="lbl">{MODES.find((m) => m.id === mode)?.verb}</span>
         <div class="segmented" role="radiogroup" aria-label="Work on the photo or the result">
@@ -524,8 +616,10 @@
           {#if portrait}<FlipVertical size={20} strokeWidth={1.75} />{:else}<FlipHorizontal size={20} strokeWidth={1.75} />{/if}
         </button>
       </div>
-    {:else if mode === 'straighten'}
-      <div class="tilts card">{@render slider('Angle', 'angle', 45, 0.1)}</div>
+      <div class="tilts card">{@render slider('Straighten', 'angle', 45, 0.1)}</div>
+    {:else if mode === 'canvas'}
+      <CanvasSize {paper} photo={bare} onpaper={setPaper} bind:sizing bind:ratio={frameRatio} {unit} onunit={(u) => host.setPaperUnit?.(u)} />
+      {#if !beside && !sizing}<div class="tray scroll-well">{@render tray()}</div>{/if}
     {:else}
       <div class="tilts two card">
         {@render slider('Vertical', 'vertical', 100, 1)}
@@ -539,8 +633,9 @@
         {#if drawing}<span class="dim hint" aria-live="polite">{hint}</span>{/if}
       </div>
     {/if}
+    {#if !(mode === 'canvas' && sizing)}
     <div class="row">
-      <div class="segmented" role="radiogroup" aria-label="Crop, straighten or perspective">
+      <div class="segmented" role="radiogroup" aria-label="What to work on">
         {#each MODES as m (m.id)}
           <button role="radio" aria-checked={mode === m.id} class={{ on: mode === m.id }} onclick={() => toMode(m.id)}>{m.label}</button>
         {/each}
@@ -563,10 +658,11 @@
         sure={!host.cropDirty}
         choices={[{ name: 'Drop the changes', title: 'Leave the crop as it was', act: () => host.cancelCrop() }]}
       />
-      <button class="plain" onclick={reset} title="The photo as it came: no crop, turn, straightening or perspective">Reset</button>
-      <span class="size dim">{#if host.cropSize}{px.w}x{px.h}{/if}</span>
-      <button class="button primary" onclick={() => host.applyCrop()}>Crop</button>
+      <button class="plain" onclick={reset} title="The photo as it came: no crop, turn, straightening, perspective or canvas">Reset</button>
+      <span class="size dim">{#if host.cropSize && mode !== 'canvas'}{px.w}x{px.h}{/if}</span>
+      <button class="button primary" onclick={() => host.applyCrop()}>{mode === 'canvas' ? 'Done' : 'Crop'}</button>
     </div>
+    {/if}
   </div>
 </div>
 
@@ -578,6 +674,30 @@
     flex-direction: column;
     z-index: 3;
     background: var(--stage, var(--bg));
+  }
+
+  .top {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* The canvas's list: beside the stage where there is room, else over the keys. */
+  aside {
+    flex: none;
+    box-sizing: border-box;
+    width: min(340px, 45%);
+    padding: calc(12px + var(--crop-head, env(safe-area-inset-top))) 14px 12px;
+    overflow-y: auto;
+    border-left: var(--hairline);
+  }
+
+  .tray {
+    max-height: min(38vh, 340px);
+    margin: 0 -12px;
+    padding: 10px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .area {
@@ -614,6 +734,11 @@
     top: 0;
     max-width: none;
     transform-origin: 0 0;
+  }
+
+  .whole {
+    width: 100%;
+    height: 100%;
   }
 
   /* The shade outside the frame is the frame's own shadow, clipped by the area. */

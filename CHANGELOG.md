@@ -3,6 +3,38 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
+## 0.12.0 (2026-12-28)
+
+- **The crop screen has a Canvas tab,** if the app has `setCropPaper` (`crophost.ts` says
+  the rest): a border round the picture, its print size, and shapes and text on it. Needs
+  `glitchrx-core`'s `[paper]`, and `PaperLayer` twice round the app's own picture.
+- **Straighten is on the Crop tab** now, with its grid while it moves.
+- **Masks have letters** (`shape: 'text'`). **The app's part:** `letters.from({ fonts, draw })`
+  as it starts, with the server's `/api/fonts` and `/api/letters`; and `text` in whatever it
+  does to every part of a mask (turns, tilts). `letters.load(texts)` waits for the outlines, for a turn made outside the editor.
+- **What is in the photo and what is on the canvas is one list** there, if the app has
+  `cropSteps` and `setCropSteps`: the Photo row opens to show the shapes and texts among
+  the steps, and a drag, or a switch on each, moves them out of it and into it. Other steps
+  are only names. `layers` has the logic, with `insideOf` and `stepsFrom` for the app's
+  part. Needs the engine's `shape` step. The list runs as the steps do, the last on top.
+- **A text or shape in the photo keeps up with the finger** that moves it: `ThingLayer` draws
+  it, over a picture without it. **The app's part:** `onlift` on `ThingStage`, and
+  `holdCropStep` and `heldStep` for the crop screen (`crophost.ts`).
+- **The canvas's Size has the image, its border and the canvas** as numbers to type.
+- **An export has a size:** `ExportSize` (a print, for the web, or whole) with `exportsize`.
+  **The app's part:** send its `print` with the export, and size the recipe by it.
+- **A text is called by its words** (`thingName`), a shape by its kind.
+- **A tap on the picture finds what is there:** `thingUnder`, `ontap` on `ThingStage`, and
+  `open` in `cropping`, for the crop screen to start on the Canvas tab with it in hand.
+- **A row dragged over a group's edge waits there a moment** (`crosswait`), and longer when
+  the list scrolled under it, so it no longer jumps between the last place in it and the
+  first under it.
+- **`EditBar` ends with Done,** and the trash can is before Duplicate.
+- A text's size is a whole number, in thousandths of the photo's longer side.
+- New: `letters` and `paper` (the plain logic, as the engine's), `paperdraw`,
+  `PaperLayer`, `TextCard`, `ShapeCard`, `ThingStage` (a text or shape on the photo), `FontRow`, `Swatches`,
+  `CanvasStage`, `CanvasSize` and `CanvasTray`.
+
 ## 0.11.0 (2026-12-27)
 
 - **A group is a tray,** sunk in the list with its cards standing in it, in place of the

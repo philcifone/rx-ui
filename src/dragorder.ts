@@ -48,9 +48,10 @@ const count = (b: Block) => (b.kind === 'step' ? 1 : b.steps.length);
 /**
  * What the row at `row` does next, its gap being where `blocks` has `held`:
  * move the gap `to` another place, or rest `over` a step or a group it can be
- * grouped with, or neither.
+ * grouped with, or neither. `past`: the place is over a group's edge, and the row
+ * this many pixels beyond it (see crosswait.ts).
  */
-export function next(blocks: Block[], held: Held, row: Span): { to?: Place; over?: Held } {
+export function next(blocks: Block[], held: Held, row: Span): { to?: Place; over?: Held; past?: number } {
   const i = blocks.findIndex((b) => (b.kind === held.kind && b.id === held.id) || (b.kind === 'group' && held.kind === 'step' && b.steps.some((s) => s.id === held.id)));
   if (i < 0) return {};
   const mine = blocks[i];
@@ -64,7 +65,8 @@ export function next(blocks: Block[], held: Held, row: Span): { to?: Place; over
     const [above, below] = [mine.steps[j - 1], mine.steps[j + 1]];
     if (below ? y > mid(below) : false) return { to: { at: at + 1, group: mine.id } };
     if (above ? y < mid(above) : false) return { to: { at: at - 1, group: mine.id } };
-    if (!mine.locked && ((!below && y > mine.bottom) || (!above && y < mine.top))) return { to: { at } };
+    if (!mine.locked && !below && y > mine.bottom) return { to: { at }, past: y - mine.bottom };
+    if (!mine.locked && !above && y < mine.top) return { to: { at }, past: mine.top - y };
     return {};
   }
 
@@ -77,7 +79,7 @@ export function next(blocks: Block[], held: Held, row: Span): { to?: Place; over
       if (row.bottom > mid(down)) return { to: { at: at + count(down) } };
     } else {
       const [a, b] = middle(down.kind === 'group' ? down.head : down);
-      if (y > b) return { to: down.kind === 'group' ? { at, group: down.id } : { at: at + 1 } };
+      if (y > b) return down.kind === 'group' ? { to: { at, group: down.id }, past: y - b } : { to: { at: at + 1 } };
       if (y >= a) return { over: { kind: down.kind, id: down.id } };
     }
   }
@@ -85,7 +87,7 @@ export function next(blocks: Block[], held: Held, row: Span): { to?: Place; over
     if (whole(up)) {
       if (row.top < mid(up)) return { to: { at: at - count(up) } };
     } else if (up.kind === 'group') {
-      if (y < up.bottom) return { to: { at, group: up.id } };
+      if (y < up.bottom) return { to: { at, group: up.id }, past: up.bottom - y };
     } else {
       const [a, b] = middle(up);
       if (y < a) return { to: { at: at - 1 } };

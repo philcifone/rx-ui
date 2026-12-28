@@ -13,6 +13,7 @@
 // setlist's named masks and pieces, and refined parts, which only the
 // engine draws.
 
+import { UNITS, letters } from './letters';
 import { into } from './collage';
 import { asCut, type CopyOf, type Lists } from './lists';
 import type { Picture } from './maskcolor';
@@ -204,6 +205,31 @@ function flatten(a: Pt, b: Pt, c: Pt, d: Pt, out: Pt[]): void {
   }
 }
 
+/** A text's outlines as closed lines of points, for an engine-exact fill:
+ *  `x`, `y` is its box's corner and `em` its size, in pixels. */
+export function outlineOf(path: string, x: number, y: number, em: number): Pt[][] {
+  const out: Pt[][] = [];
+  let line: Pt[] = [];
+  const s = em / UNITS;
+  for (const [, command, rest] of path.matchAll(/([MLQCZ])([^MLQCZ]*)/g)) {
+    const n = rest ? rest.split(' ').map(Number) : [];
+    const p = (i: number): Pt => [x + n[i] * s, y + n[i + 1] * s];
+    if (command === 'M') line = [p(0)];
+    else if (command === 'L') line.push(p(0));
+    else if (command === 'Z') {
+      if (line.length > 2) out.push(line);
+      line = [];
+    } else {
+      const a = line.at(-1)!;
+      // A quadratic as the same cubic, as the engine has it.
+      const third = (q: Pt): Pt => [q[0] + ((p(0)[0] - q[0]) * 2) / 3, q[1] + ((p(0)[1] - q[1]) * 2) / 3];
+      if (command === 'Q') flatten(a, third(a), third(p(2)), p(2), line);
+      else flatten(a, p(0), p(2), p(4), line);
+    }
+  }
+  return out;
+}
+
 /** A pen path's outline in pixels. */
 export function pathOutline(points: number[][], photo: Box): Pt[] {
   if (points.length < 2) return [];
@@ -278,12 +304,18 @@ function clipX(a: Pt, b: Pt, w: number, out: Edge[]): void {
 }
 
 /** Fill a closed outline: each pixel gets the share of it covered. */
-export function fillOutline(out: Layer, outline: Pt[]): void {
-  if (outline.length < 3) return;
+export const fillOutline = (out: Layer, outline: Pt[]): void => fillOutlines(out, [outline]);
+
+/** Fill several together, as letters are: one running the other way inside
+ *  another is a hole. */
+export function fillOutlines(out: Layer, outlines: Pt[][]): void {
   const { w, h } = out;
   const edges: Edge[] = [];
-  const pts = outline.map(([x, y]): Pt => [x - out.x, y - out.y]);
-  pts.forEach((p, i) => clipX(p, pts[(i + 1) % pts.length], w, edges));
+  for (const outline of outlines) {
+    if (outline.length < 3) continue;
+    const pts = outline.map(([x, y]): Pt => [x - out.x, y - out.y]);
+    pts.forEach((p, i) => clipX(p, pts[(i + 1) % pts.length], w, edges));
+  }
   if (!edges.length) return;
   edges.sort((a, b) => a.y0 - b.y0);
   const first = Math.max(0, Math.floor(edges[0].y0));
@@ -654,6 +686,14 @@ export function drawShape(op: MaskOp, photo: Box, canvas: Box, area: Box, reads:
       const r = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const edge = edgeWidth(r, op.hardness ?? 1);
       each((x, y) => softEdge(r, Math.hypot(x - a[0], y - a[1]), edge));
+      break;
+    }
+    case 'text': {
+      // Until its letters come from the server, the last ones; at first, none.
+      const letter = letters.near(op);
+      const em = op.size * Math.max(photo.w, photo.h);
+      const [x, y] = at(op.at);
+      if (letter) fillOutlines(out, outlineOf(letter.path, x + letter.dx * em, y, em));
       break;
     }
     case 'rect':

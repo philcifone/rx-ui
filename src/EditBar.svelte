@@ -1,7 +1,7 @@
 <script lang="ts">
   // The bar at the foot of the list while it is edited: select all, Group
-  // (Ungroup with one group selected whole), Smush and its menu, Done,
-  // duplicate and remove.
+  // (Ungroup with one group selected whole), Smush and its menu, remove,
+  // duplicate, and Done in the corner, where every screen has it.
   //
   // It always fits its panel. Where it is narrow, Group and Smush keep
   // their words and drop their icons; narrower still (a 320 px phone), the
@@ -163,13 +163,13 @@
     {/if}
   </div>
   <span class="grow"></span>
-  <DoneKey foot {tip} title="Done: back to the cards" onclick={ondone} />
-  <button class="icon after" {@attach tip} onclick={onduplicate} disabled={!selected} title="Duplicate the selected {noun.many}{duplicateNote && ` ${duplicateNote}`}" aria-label="Duplicate the selected {noun.many}">
-    <Copy size={19} strokeWidth={1.75} />
-  </button>
   <button class="icon danger" {@attach tip} onclick={onremove} disabled={!selected} title="Remove the selected {noun.many} (undo brings them back)" aria-label="Remove the selected {noun.many}">
     <Trash2 size={19} strokeWidth={1.75} />
   </button>
+  <button class="icon" {@attach tip} onclick={onduplicate} disabled={!selected} title="Duplicate the selected {noun.many}{duplicateNote && ` ${duplicateNote}`}" aria-label="Duplicate the selected {noun.many}">
+    <Copy size={19} strokeWidth={1.75} />
+  </button>
+  <span class="after"><DoneKey foot {tip} title="Done: back to the cards" onclick={ondone} /></span>
 </div>
 
 <style>
@@ -228,8 +228,9 @@
     padding-right: 8px;
   }
 
-  /* A little room between Done's side and the next icon. */
+  /* A little room between the icons and Done's side. */
   .after {
+    display: flex;
     margin-left: 4px;
   }
 

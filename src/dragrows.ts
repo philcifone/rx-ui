@@ -22,6 +22,7 @@
 // what it is held over.
 import { flushSync } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
+import { CrossWait } from './crosswait';
 import { append, arrange, next, under, type Block, type Held, type Ordered, type Place, type Span } from './dragorder';
 import { EdgeScroll } from './edgescroll';
 import { ifLost } from './letgo';
@@ -163,6 +164,9 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
     let landing: (() => void) | null = null;
     let heard = () => {};
     const edge = new EdgeScroll();
+    const cross = new CrossWait();
+    /** Over a group's edge, not yet for long enough: the list keeps still. */
+    let waiting = false;
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const same = (a: Held | null | undefined, b: Held | null | undefined) => a?.id === b?.id && a?.kind === b?.kind;
     const find = (h: Held) => [...list.querySelectorAll<HTMLElement>('[data-drag]')].find((e) => e.dataset.drag === `${h.kind}:${h.id}`);
@@ -391,6 +395,8 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
         raf: 0,
       };
       edge.reset();
+      cross.reset();
+      waiting = false;
       window.addEventListener('keydown', key, true);
       host.onlift();
       tell();
@@ -430,9 +436,12 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       for (let n = 0; live; n++) {
         const top = live.y - live.grip - list.getBoundingClientRect().top;
         const was = blocks();
-        const { to, over } = next(was, live.held, { top, bottom: top + live.tall });
-        if (!to || n > 100) return over;
+        const { to, over, past } = next(was, live.held, { top, bottom: top + live.tall });
+        waiting = past !== undefined && !cross.may(`${to?.group} ${to?.at}`, past, edge.moving);
+        if (past === undefined) cross.reset();
+        if (!to || waiting || n > 100) return over;
         show(to);
+        if (past !== undefined) edge.reset();
       }
     }
     function show(to: Place) {
@@ -452,7 +461,7 @@ export function dragRows<T extends Ordered>(host: RowsHost<T>): Attachment<HTMLE
       const from = above?.getBoundingClientRect().bottom;
       const to = below?.getBoundingClientRect().top;
       if (live.from !== null && Math.abs(live.y - live.from) > STILL) live.from = null;
-      if (pane && live.from === null) edge.step(pane, y, { top: from, bottom: to });
+      if (pane && live.from === null && !waiting) edge.step(pane, y, { top: from, bottom: to });
       const over = follow();
       if (!live) return;
 

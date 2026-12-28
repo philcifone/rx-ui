@@ -19,10 +19,13 @@ export function showing(pane: HTMLElement, top?: number, bottom?: number): { top
 
 export class EdgeScroll {
   private since = 0;
+  /** Whether it scrolled when last asked. */
+  moving = false;
 
   /** It is no longer at an edge: the wait starts over. */
   reset() {
     this.since = 0;
+    this.moving = false;
   }
 
   /**
@@ -39,6 +42,8 @@ export class EdgeScroll {
     const t = now - this.since - DWELL_MS;
     if (t <= 0) return;
     const speed = MAX_SPEED * Math.min(1, t / RAMP_MS) * Math.min(1, Math.abs(depth) / band);
+    const was = pane.scrollTop;
     pane.scrollTop += Math.sign(depth) * Math.max(1, Math.round(speed));
+    this.moving = pane.scrollTop !== was;
   }
 }
