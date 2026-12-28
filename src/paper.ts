@@ -155,6 +155,9 @@ export function onPaper(p: Paper, photo: Size, w: number, h: number): Paper {
   return { ...p, border: [x, y, x, y], inches: round(Math.max(w, h), 1e4) };
 }
 
+/** A border of `m` all round. */
+export const evened = (p: Paper, photo: Size, m: number): Paper => bordered(p, photo, [m, m, m, m]);
+
 /** The same border all round, or the smallest paper of a ratio (long side
  *  first) round the picture and its narrowest border, the picture's way round. */
 export function shaped(p: Paper, photo: Size, ratio: 'even' | [number, number]): Paper {
@@ -289,7 +292,7 @@ const NAMES = { rect: 'Rectangle', ellipse: 'Ellipse', path: 'Shape' };
 export function itemName(it: Item): string {
   if (it.kind === 'photo') return 'Photo';
   if (it.kind === 'shape') return it.shape === 'path' && it.loop ? 'Loop' : NAMES[it.shape];
-  const line = it.words.split('\n').map((l) => l.replace(/^(#{1,3}|-|\d+\.)\s+/, '').replace(/[*_]/g, '').trim());
+  const line = it.words.split('\n').map((l) => l.replace(/^(#{1,3}|-|\d+\.)\s+/, '').replace(/\*/g, '').trim());
   return line.find((l) => l) ?? 'Text';
 }
 

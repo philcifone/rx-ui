@@ -77,6 +77,7 @@
   import MaskParts from './MaskParts.svelte';
   import MaskToggle from './MaskToggle.svelte';
   import SliderRow from './SliderRow.svelte';
+  import TextCard from './TextCard.svelte';
   import { OFF_PATHS } from './offpaths';
   import Slashed from './Slashed.svelte';
   import { SLIDER_STEPS } from './slider';
@@ -107,7 +108,7 @@
 
   type Tab = 'own' | 'edge';
   let tab = $state<Tab>('own');
-  const OWN: MaskOp['shape'][] = ['brush', 'path', 'brightness', 'color', 'piece', 'mask'];
+  const OWN: MaskOp['shape'][] = ['brush', 'path', 'text', 'brightness', 'color', 'piece', 'mask'];
   const own = $derived(!!op && OWN.includes(op.shape));
   const name = $derived(op ? partName(op, host.maskLists) : '');
   const tabs = $derived<{ id: Tab; name: string }[]>([
@@ -363,6 +364,15 @@
       <p class="note dim">Tap a color on the photo. Drag away from it to take in more like it.</p>
     {/if}
     {@render original(p, i)}
+  {:else if p.shape === 'text'}
+    <TextCard
+      text={p}
+      onchange={(patch, done) => {
+        // The last touch of a change only ends it.
+        if (Object.keys(patch).length) host.updateMaskOp(id, i, patch, done);
+        else if (done) host.commit();
+      }}
+    />
   {:else if p.shape === 'piece'}
     <div class="segmented" role="radiogroup" aria-label="Which of them">
       {#each WHICH.map((w) => ({ ...w, on: (p.which ?? 'copy') === w.id })) as w (w.id)}

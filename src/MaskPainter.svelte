@@ -25,6 +25,8 @@
   //   from it pulls out a handle that bends the sides into a curve; tapping
   //   the first point closes it. Afterwards points and the picked point's
   //   handles drag, a tap on a side adds a point, and inside moves it all.
+  // - letters: a drag on them moves them, and the handle at their right makes the
+  //   box they are set in wider.
   // Shapes that are not active show a pin; tapping a pin makes that part
   // active. What is dragged stops at the photo's edge, so it can always be
   // reached again; only a curve's handles may pass it.
@@ -36,9 +38,11 @@
   import { TINTS, addPoint, dragEnds, grab, grabHandle, pinOf, roundCoord, shapeKey, type ColorPin, type Grab, type MaskOp, type Stroke } from './mask';
   import { MAX_COLORS, pinOn, widened } from './maskcolor';
   import { drawStroke, meet, softEdge, type Box, type Layer } from './maskdraw';
+  import { letters } from './letters';
   import Magnifier from './Magnifier.svelte';
   import type { MaskHost } from './maskhost';
   import { MaskView, paintMask } from './maskview';
+  import { boxOf, moved as movedTo, resized, type Words } from './paper';
   import {
     anchorPx,
     dragEllipse,
@@ -103,10 +107,11 @@
   type PathOp = Extract<MaskOp, { shape: 'path' }>;
   /** Components drawn on the photo with handles (and a pin when inactive). */
   type ColorOp = Extract<MaskOp, { shape: 'color' }>;
-  type Handled = Shape | RectOp | EllipseOp | PathOp;
+  type TextOp = Extract<MaskOp, { shape: 'text' }>;
+  type Handled = TextOp | Shape | RectOp | EllipseOp | PathOp;
   const isShape = (op: MaskOp | null | undefined): op is Shape => op?.shape === 'linear' || op?.shape === 'radial';
   const isHandled = (op: MaskOp | null | undefined): op is Handled =>
-    isShape(op) || op?.shape === 'rect' || op?.shape === 'ellipse' || op?.shape === 'path';
+    isShape(op) || op?.shape === 'rect' || op?.shape === 'ellipse' || op?.shape === 'path' || op?.shape === 'text';
   /** A plain copy of a path's points (the recipe's are reactive proxies). */
   const copyPoints = (op: PathOp) => $state.snapshot(op.points) as number[][];
 
@@ -131,6 +136,7 @@
     | { kind: 'ellipse'; grab: EllipseGrab; orig: EllipseOp }
     // `far` once it is widened, in pixels: only a new color can be.
     | { kind: 'color'; pin: number; added: boolean; far: number; orig: ColorPin[] }
+    | { kind: 'text'; wider: boolean; orig: TextOp }
     | { kind: 'loop'; line: Pt[] }
     | { kind: 'pen'; grab: PenGrab | { kind: 'place'; i: number }; orig: number[][] }
   );
@@ -276,6 +282,16 @@
       show(view.area);
     });
   });
+  // The letters of a text part came.
+  $effect(() => {
+    letters.arrived();
+    if (!untrack(() => plain.length)) return;
+    untrack(() => {
+      view.reread();
+      show(view.area);
+      redrawGuides();
+    });
+  });
   // Refined parts came. Not under a finger: they are there when it lifts.
   $effect(() => {
     if (!host.maskEdges?.size) return;
@@ -362,6 +378,7 @@
       else if (s.op.shape === 'rect') drawRect(ctx, s.op);
       else if (s.op.shape === 'ellipse') drawEllipse(ctx, s.op);
       else if (s.op.shape === 'path') drawPath(ctx, s.op);
+      else if (s.op.shape === 'text') drawText(ctx, s.op);
       else drawHandles(ctx, s.op);
     }
     if (active?.shape === 'color') drawColors(ctx, active);
@@ -433,6 +450,29 @@
     ctx.stroke();
     for (const [x, y] of g.corners) dot(ctx, x, y, false);
     dot(ctx, g.rotate[0], g.rotate[1], true);
+  }
+
+  /** A text's box, and the handle at its right. */
+  const asItem = (op: TextOp): Words => ({ kind: 'text', color: '', words: op.words, font: op.font, size: op.size, at: op.at, width: op.width });
+  function textGeom(op: TextOp) {
+    const box = boxOf(asItem(op), rect, letters.of(op)?.sketch.height);
+    return { box, wider: [box.x + box.w, box.y + box.h / 2] as Pt };
+  }
+  function drawText(ctx: CanvasRenderingContext2D, op: TextOp) {
+    const { box, wider } = textGeom(op);
+    ctx.strokeStyle = HANDLE;
+    ctx.lineWidth = fine(2);
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    ctx.setLineDash([]);
+    dot(ctx, ...wider, false);
+  }
+  /** What a press takes hold of: the handle, or anywhere on the box. */
+  function grabText(op: TextOp, p: Pt, tol: number): 'wider' | 'move' | null {
+    const { box, wider } = textGeom(op);
+    if (Math.hypot(p[0] - wider[0], p[1] - wider[1]) < tol) return 'wider';
+    const m = tol / 3;
+    return p[0] > box.x - m && p[0] < box.x + box.w + m && p[1] > box.y - m && p[1] < box.y + box.h + m ? 'move' : null;
   }
 
   /** The stage, from the picture's top-left corner. */
@@ -570,6 +610,10 @@
   function pinFor(op: Handled): Pt | null {
     if (op.shape === 'rect' || op.shape === 'ellipse') return rectGeom(op, rect.w, rect.h).centre;
     if (op.shape === 'path') return pathPin(op.points, rect.w, rect.h);
+    if (op.shape === 'text') {
+      const { box } = textGeom(op);
+      return [box.x + box.w / 2, box.y + box.h / 2];
+    }
     return pinOf(op, rect.w, rect.h);
   }
 
@@ -656,7 +700,9 @@
         ? grabRectHandle(active, p, w, h, tol)
         : active?.shape === 'ellipse'
           ? grabEllipseHandle(ellipseGeom(active, w, h, room), p, tol)
-          : null;
+          : active?.shape === 'text' && grabText(active, p, tol) === 'wider'
+            ? 'wider'
+            : null;
     if (!handle) {
       const pin = pinAt(p, tol);
       if (pin !== null) return host.selectComponent(uid, pin);
@@ -676,6 +722,9 @@
     } else if (active?.shape === 'ellipse') {
       const g = grabEllipse(ellipseGeom(active, w, h, room), p, tol);
       drag = { ...base, ...(g === 'draw' ? { start: drawn } : {}), kind: 'ellipse', grab: g, orig: $state.snapshot(active) as EllipseOp };
+    } else if (active?.shape === 'text') {
+      const g = grabText(active, p, tol);
+      if (g) drag = { ...base, kind: 'text', wider: g === 'wider', orig: $state.snapshot(active) as TextOp };
     }
   }
 
@@ -860,6 +909,12 @@
       if (!drag.moved && Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) < 4) return;
       drag.moved = true;
       if (drag.kind === 'color') return colorMove(drag, p, e.pointerType === 'mouse');
+      if (drag.kind === 'text') {
+        const was = asItem(drag.orig);
+        const [dx, dy] = [p[0] - drag.start[0], p[1] - drag.start[1]];
+        host.updateMaskOp(uid, drag.index, drag.wider ? { width: resized(was, dx, dy, rect).width } : { at: movedTo(was, dx, dy, rect).at }, false);
+        return;
+      }
       const to = onPhoto(drag, p);
       if (drag.kind === 'ellipse') {
         host.updateMaskOp(uid, drag.index, dragEllipse(drag.grab, drag.orig, drag.start, to, rect.w, rect.h, e.shiftKey), false);
@@ -971,6 +1026,7 @@
     if (drag && uid) {
       if (drag.kind === 'pen' && (drag.moved || drag.grab.kind === 'place')) host.setPenPoints(drag.orig, false);
       else if ((drag.kind === 'rect' || drag.kind === 'ellipse') && drag.moved) host.updateMaskOp(uid, drag.index, drag.orig, false);
+      else if (drag.kind === 'text' && drag.moved) host.updateMaskOp(uid, drag.index, { at: drag.orig.at, width: drag.orig.width }, false);
       else if (drag.kind === 'ends' && drag.moved) host.updateMaskOp(uid, drag.index, { from: drag.from, to: drag.to }, false);
       else if (drag.kind === 'color' && (drag.added || drag.moved)) {
         host.updateMaskOp(uid, drag.index, { color: drag.orig }, false);
@@ -1005,10 +1061,13 @@
       if (pinAt(p, 10) !== null) return 'pointer';
       return g.kind === 'side' ? 'copy' : g.kind === 'move' ? 'move' : 'default';
     }
+    const onText = active?.shape === 'text' ? grabText(active, p, 10) : null;
+    if (onText === 'wider') return 'ew-resize';
     const handle = isShape(active) ? grabHandle(active, p, w, h, 10) : null;
     if (handle) return CURSOR[handle];
     if (active?.shape === 'rect' && grabRectHandle(active, p, w, h, 10)) return 'grab';
     if (pinAt(p, 10) !== null) return 'pointer';
+    if (onText) return 'move';
     if (active?.shape === 'rect') return CURSOR[grabRect(active, p, w, h, 10).kind === 'move' ? 'move' : 'draw'];
     return isShape(active) ? CURSOR[grab(active, p, w, h, 10)] : 'default';
   }
