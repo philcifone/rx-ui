@@ -341,7 +341,7 @@
 
   const paper = $derived<Paper>(host.cropping?.paper ?? noPaper());
   const finished = $derived(host.paperPicture ?? null);
-  const bare = $derived(finished ? { w: finished.w, h: finished.h } : { w: px.w, h: px.h });
+  const bare = $derived(host.paperSize ?? { w: px.w, h: px.h });
   const unit = $derived(host.paperUnit ?? 'in');
   let sizing = $state(false);
   let frameRatio = $state<'even' | [number, number] | null>(null);

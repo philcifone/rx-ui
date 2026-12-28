@@ -149,7 +149,7 @@
 
   /* 16 px, or iOS zooms the page to it. */
   input {
-    width: 58px;
+    width: 52px;
     min-width: 0;
     padding: 6px 2px;
     border: 0;

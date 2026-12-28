@@ -241,8 +241,9 @@
         const far = Math.max(...d.line.map((q) => Math.hypot(q[0] - d.line[0][0], q[1] - d.line[0][1])));
         const it = kind && far > 8 ? drawnShape(kind, d.line, d.at) : null;
         if (it) {
+          const top = items.length;
           onpaper({ ...paper, item: [...items, it] });
-          open = items.length; // on top
+          open = top;
           arm = null;
         }
       }

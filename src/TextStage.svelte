@@ -1,7 +1,7 @@
 <script lang="ts">
   // A text on the picture, while its card is open: a drag on it moves it, and the
-  // handle at its right makes it wider. Drawn with the page's own outlines, so it
-  // follows the finger; the picture itself has it once the app renders again.
+  // handle at its right makes it wider. Only the box is drawn here: the letters are
+  // in the picture, which the app renders again as they move.
   // It takes only what lands on the box or its handle; the rest is the stage's.
   import { letters, type Text } from './letters';
   import { boxOf, moved, resized, type Rect, type Words } from './paper';
@@ -61,6 +61,8 @@
     drag = null;
     guide = { x: false, y: false };
   }
+
+  export function leave(): void {}
 
   /** Not meant: a second finger came down, or the system took it. */
   export function cancel(): void {

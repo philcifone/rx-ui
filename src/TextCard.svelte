@@ -39,7 +39,7 @@
   /** Marks the font has no letters of its own for. */
   const plain = $derived.by(() => {
     if (!font) return '';
-    const bold = !font.bold && /\*\*[^*]+\*\*|^#{1,3} /m.test(text.words);
+    const bold = !font.bold && /\*\*[^*]+\*\*/.test(text.words);
     const italic = !font.italic && /(^|[^*])\*[^*\s][^*]*\*(?!\*)/.test(text.words);
     return bold && italic ? 'bold or italic' : bold ? 'bold' : italic ? 'italic' : '';
   });

@@ -48,10 +48,12 @@ export interface CropHost {
    * it along. A quarter turn leaves it as it is.
    */
   setCropPaper?(p: Paper): void;
-  /** The finished picture without its canvas, and its full size, while the crop
-   *  and the tilt are as they were; null when they changed, or until it is there:
-   *  the picture under the frame stands in, cut to it. */
-  readonly paperPicture?: { url: string; w: number; h: number } | null;
+  /** The finished picture without its canvas, while the crop and the tilt are as
+   *  they were; null when they changed, or until it is there: the picture under
+   *  the frame stands in, cut to it. */
+  readonly paperPicture?: { url: string } | null;
+  /** How large that picture is, in its own pixels, with the crop as it is now. */
+  readonly paperSize?: { w: number; h: number } | null;
   /** Inches or centimeters, remembered by the app. */
   readonly paperUnit?: 'in' | 'cm';
   setPaperUnit?(u: 'in' | 'cm'): void;

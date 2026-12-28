@@ -52,8 +52,9 @@
   function addText() {
     arm = null;
     const it: Words = { kind: 'text', color: '#161616', ...newText('Text', photo.w, photo.h, paperShares(paper.border, photo)) };
+    const top = items.length;
     onpaper({ ...paper, item: [...items, it] });
-    open = items.length;
+    open = top;
   }
   const change = (i: number, patch: object) => onpaper({ ...paper, item: items.map((it, k) => (k === i ? ({ ...it, ...patch } as Item) : it)) });
   function drop(i: number) {
@@ -156,7 +157,7 @@
     <button class="raised glow" onclick={addText} title="Text" aria-label="Text" {@attach tip}><Type size={19} strokeWidth={1.75} /></button>
   </div>
   {#each rows.map((r) => ({ ...r, Icon: iconOf(r.it), name: itemName(r.it), mine: r.i === open && r.it.kind !== 'photo', shown: r.it.kind === 'photo' ? !lifted : !r.it.off })) as { it, i, Icon, name, mine, shown } (i)}
-    <div class={['item card', { hid: !shown, held: held === i }]} data-row={i}>
+    <div class={['item', { hid: !shown, held: held === i }]} data-row={i}>
       <div class="head">
         <span class="grip" onpointerdown={(e) => lift(e, i)} role="presentation" title="Drag over or under"><GripVertical size={18} strokeWidth={1.75} /></span>
         <button class="name" onclick={() => (open = mine || it.kind === 'photo' ? null : i)} aria-expanded={it.kind === 'photo' ? undefined : mine}>
@@ -181,7 +182,7 @@
       {/if}
     </div>
   {/each}
-  <div class="item card">
+  <div class="item">
     <div class="head">
       <span class="grip none"></span>
       <button
@@ -234,9 +235,12 @@
     color: var(--fg-dim);
   }
 
-  .item.card {
+  .item {
+    --under: var(--card);
     margin: 0 0 10px;
-    padding: 0;
+    border-radius: var(--radius-lg, 14px);
+    background: var(--card);
+    box-shadow: var(--raised-low, var(--raised));
   }
 
   .item:last-child {
