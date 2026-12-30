@@ -27,6 +27,7 @@
   import { toTop } from './scroll';
   import ShapeCard from './ShapeCard.svelte';
   import Swatches from './Swatches.svelte';
+  import SwitchKey from './SwitchKey.svelte';
   import TextCard from './TextCard.svelte';
   import { STEPS, type Noun } from './words';
 
@@ -228,7 +229,7 @@
     <div class="head">
       <span class="grip" onpointerdown={(e) => lift(e, key)} role="presentation" title="Drag up or down: the last is on top"><GripVertical size={18} strokeWidth={1.75} /></span>
       <button class="name" onclick={() => (open = mine ? null : key)} aria-expanded={mine}><Icon size={18} strokeWidth={1.75} /><span>{name}</span></button>
-      <button class={['raised hk', { lit: !it.off }]} role="switch" aria-checked={!it.off} aria-label="Show {name}" title="Show it" onclick={() => change(key, { ...it, off: it.off ? undefined : true })}><i class="led"></i></button>
+      <SwitchKey on={!it.off} label="Show {name}" title="Show it" onclick={() => change(key, { ...it, off: it.off ? undefined : true })} />
     </div>
     {#if mine}
       <div class="body">
@@ -293,7 +294,7 @@
           {#if view}
             <button class="fold" onclick={() => (unfolded = !unfolded)} aria-expanded={unfolded} aria-label="What is in the photo"><ChevronDown size={18} strokeWidth={1.75} /></button>
           {/if}
-          <button class={['raised hk', { lit: !lifted }]} role="switch" aria-checked={!lifted} aria-label="Show Photo" title="Lift the photo off for a look. Files always have it." onclick={() => (lifted = !lifted)}><i class="led"></i></button>
+          <SwitchKey on={!lifted} label="Show Photo" title="Lift the photo off for a look. Files always have it." onclick={() => (lifted = !lifted)} />
         </div>
         {#if view && unfolded}
           <div class="inside">
@@ -415,32 +416,6 @@
 
   .hid .name {
     opacity: 0.45;
-  }
-
-  .hk {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 26px;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-  }
-
-  .led {
-    width: 20px;
-    height: 4px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--fg) 24%, transparent);
-    transition:
-      background 0.1s,
-      box-shadow 0.1s;
-  }
-
-  .lit .led {
-    background: var(--accent);
-    box-shadow: 0 0 6px 1px var(--accent);
   }
 
   .dot {

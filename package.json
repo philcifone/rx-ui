@@ -33,6 +33,7 @@
     "./InfoKey.svelte": "./src/InfoKey.svelte",
     "./RangeInput.svelte": "./src/RangeInput.svelte",
     "./SliderRow.svelte": "./src/SliderRow.svelte",
+    "./SwitchKey.svelte": "./src/SwitchKey.svelte",
     "./ListBar.svelte": "./src/ListBar.svelte",
     "./Magnifier.svelte": "./src/Magnifier.svelte",
     "./MaskList.svelte": "./src/MaskList.svelte",

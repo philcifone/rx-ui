@@ -8,6 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import SwitchKey from './SwitchKey.svelte';
   import { count, type Noun } from './words';
 
   interface Props {
@@ -50,8 +51,8 @@
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
     <label class="toggle" title={off ? 'Turn this group on' : 'Turn this group off'}>
-      <!-- The cards' own switch: a hardware key on its side, lit while on. -->
-      <button class={['raised hk', { lit: !off }]} role="switch" aria-checked={!off} aria-label="Group enabled" onclick={onswitch}><i class="led"></i></button>
+      <!-- The cards' own switch. -->
+      <SwitchKey on={!off} label="Group enabled" onclick={onswitch} />
     </label>
   </div>
   {#if open}
@@ -168,31 +169,6 @@
   .ghead,
   .tools {
     --under: var(--card);
-  }
-
-  .hk {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 26px;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-  }
-
-  .led {
-    width: 20px;
-    height: 4px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--fg) 24%, transparent);
-    transition:
-      background 0.1s,
-      box-shadow 0.1s;
-  }
-
-  .lit .led {
-    background: var(--accent);
-    box-shadow: 0 0 6px 1px var(--accent);
   }
 
   .inner {
