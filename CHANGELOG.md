@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## [Unreleased]
+## 0.14.0 (2026-12-31)
 
 - **The switch key** (`SwitchKey`): the lit on/off key of a group and of what lies on the
   canvas, as one piece, looking as it did. An app's own step card can use it too, and every
