@@ -6,8 +6,13 @@ before 1.0, a change that breaks an import bumps the middle number.
 ## [Unreleased]
 
 - **The switch key** (`SwitchKey`): the lit on/off key of a group and of what lies on the
-  canvas, as one piece, looking as it did. An app's own step card can use it too: `on`,
-  `label`, `title`, `onclick`; the room for a finger around it stays the card's.
+  canvas, as one piece, looking as it did. An app's own step card can use it too, and every
+  setting: `on`, `label`, `title`, `disabled`, `onclick`; the room for a finger around it
+  stays the card's, or a `<label>`'s round the row.
+- **Masks' "Read the original photo" is that key** too, no longer a checkbox: an app needs
+  no `.switch` class for this package.
+- **An icon is in the middle of its raised key** (`depth.css`), not low and to the right. An
+  app that moved its icons itself takes that out.
 
 ## 0.13.0 (2026-12-28)
 

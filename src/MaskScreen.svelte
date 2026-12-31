@@ -77,6 +77,7 @@
   import MaskParts from './MaskParts.svelte';
   import MaskToggle from './MaskToggle.svelte';
   import SliderRow from './SliderRow.svelte';
+  import SwitchKey from './SwitchKey.svelte';
   import TextCard from './TextCard.svelte';
   import { OFF_PATHS } from './offpaths';
   import Slashed from './Slashed.svelte';
@@ -273,11 +274,10 @@
   {#if !host.maskTarget?.number || host.maskTarget.listed}
     <label class="row">
       <span class="grow small">Read the original photo</span>
-      <input
-        type="checkbox"
-        class="switch"
-        checked={!!p.original}
-        onchange={(e) => host.updateMaskOp(id, i, { original: e.currentTarget.checked || undefined })}
+      <SwitchKey
+        on={!!p.original}
+        label="Read the original photo"
+        onclick={() => host.updateMaskOp(id, i, { original: !p.original || undefined })}
         title="Off: the picture as the steps above have made it"
       />
     </label>

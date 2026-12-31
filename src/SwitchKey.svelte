@@ -1,18 +1,20 @@
 <script lang="ts">
   // On or off, as a hardware key lying on its side: its light is lit while the
-  // thing is on. For a step, a group, and what lies on the canvas. The size of a
-  // switch; room for a finger around it is the row's.
+  // thing is on. For a step, a group, what lies on the canvas, and every setting.
+  // The size of a switch; room for a finger around it is the row's, which a <label>
+  // round both gives.
   interface Props {
     on: boolean;
     /** What it switches, for a screen reader: "Group enabled". */
     label: string;
     title?: string;
+    disabled?: boolean;
     onclick: () => void;
   }
-  let { on, label, title, onclick }: Props = $props();
+  let { on, label, title, disabled = false, onclick }: Props = $props();
 </script>
 
-<button class={['raised hk', { lit: on }]} role="switch" aria-checked={on} aria-label={label} {title} {onclick}><i class="led"></i></button>
+<button class={['raised hk', { lit: on }]} role="switch" aria-checked={on} aria-label={label} {title} {disabled} {onclick}><i class="led"></i></button>
 
 <style>
   .hk {
@@ -24,6 +26,11 @@
     min-width: 0;
     min-height: 0;
     padding: 0;
+  }
+
+  .hk:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 
   .led {

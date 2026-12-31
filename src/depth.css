@@ -433,6 +433,11 @@ select:focus {
   inset: calc(5.5px - var(--key-dy) / 2) calc(3px + var(--key-dx) / 2) calc(5.5px + var(--key-dy) / 2)
     calc(3px - var(--key-dx) / 2);
 }
+/* The face lies up and to the left in the target, its side beyond it: the icon
+   goes to the middle of the face. */
+.icon-btn:not(.flat) > svg {
+  translate: calc(var(--key-dx) / -2) calc(var(--key-dy) / -2);
+}
 
 /* On: in line with the others. The tint says so (--tint, its own color),
    or a hardware key's LED. */
