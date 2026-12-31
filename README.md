@@ -48,7 +48,7 @@ goes out as callbacks. The mask tools share too much state for that, so they
 take one `host` with the members `rx-ui/maskhost` lists, as the crop screen does
 (`rx-ui/crophost`). They read the app's tokens (`--accent`, `--card`,
 `--hairline`...) and its global classes (`.button`, `.icon`, `.plain`,
-`.section-label`, `.serif`, `.dim`, `.switch`, `.visually-hidden`).
+`.section-label`, `.serif`, `.dim`, `.visually-hidden`).
 
 It ships TypeScript and Svelte source, not a build: each app's Vite compiles it as it
 compiles its own code. Plain TypeScript where it can be; each app wires a
