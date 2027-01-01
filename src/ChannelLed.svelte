@@ -19,6 +19,7 @@
     gap: 3px;
     width: 34px;
     height: 4px;
+    margin: 0 auto; /* in the middle of any key */
   }
   i {
     flex: 1;

@@ -53,7 +53,8 @@ a time as both apps need one. GPL-3.0-or-later.
 use it, in light and dark, as wide as a phone and as a desktop. It wears the colors,
 fonts and classes of the app beside this folder (`../photoraxia`; another with
 `APP=../glitcharaxia just gallery`), which needs its packages installed. It is for
-working here, and is in no app.
+working here, and is in no app. `just gallery-build` makes plain files of it, in
+`gallery/dist`, for any web server and any folder on it.
 
 A new component goes in `gallery/catalog.ts` with a demo in `gallery/demos/`, or in
 that file's list of those still to come: a test fails until it is in one.

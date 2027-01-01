@@ -16,7 +16,7 @@
   let { children, mild = false, head = false, retry }: Props = $props();
 </script>
 
-<div class={['problem', { mild, head }]} role={mild ? 'note' : 'alert'}>
+<div class={['problem', { mild, head, again: retry }]} role={mild ? 'note' : 'alert'}>
   <span class="mark" aria-hidden="true"><TriangleAlert size={17} strokeWidth={1.75} /></span>
   <span class="why">{@render children()}</span>
   {#if retry}<button class="button" onclick={retry}>Try again</button>{/if}
@@ -30,6 +30,11 @@
     color: var(--danger);
     font-size: 0.9rem;
     line-height: 1.35;
+  }
+
+  /* On its key's line. */
+  .again {
+    align-items: center;
   }
 
   .mild {

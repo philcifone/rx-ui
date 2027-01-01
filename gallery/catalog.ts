@@ -10,6 +10,8 @@ export interface Piece {
   from?: string[];
   /** It floats over the page, which is then this high. */
   floats?: number;
+  /** It lives in the editor, whose styles it needs round it. */
+  editor?: boolean;
 }
 export interface Group {
   id: string;
@@ -84,15 +86,15 @@ export const GROUPS: Group[] = [
       },
       { name: 'Switch', when: 'On or off, at once. A <label> round the whole row gives a finger the room.', from: svelte('SwitchKey') },
       {
-        name: 'Slider',
+        name: 'Slider', editor: true,
         when: 'A number on one line. Rows in a card line up. With a field, its value can be typed; what it does is behind the (i).',
         from: svelte('SliderRow', 'InfoKey', 'RangeInput'),
       },
-      { name: 'Two-ended slider', when: 'A range: from here to there.', from: svelte('DualRange') },
+      { name: 'Two-ended slider', editor: true, when: 'A range: from here to there.', from: svelte('DualRange') },
       { name: 'Segmented control', when: 'One of two to five, all in sight. More than that is a menu.' },
-      { name: 'Color', when: 'A few to tap, and any other from the system’s picker.', from: svelte('Swatches') },
+      { name: 'Color', editor: true, when: 'A few to tap, and any other from the system’s picker.', from: svelte('Swatches') },
       {
-        name: 'Export size',
+        name: 'Export size', editor: true,
         when: 'How large an export is made: whole, for a screen, for a print, or your own. It says what comes out, and never enlarges.',
         from: svelte('ExportSize'),
       },
@@ -112,13 +114,13 @@ export const GROUPS: Group[] = [
     name: 'Editing',
     pieces: [
       {
-        name: 'List heading',
+        name: 'List heading', editor: true,
         when: 'Over the steps: its name, and the keys that fold and edit them. While the app works, its mark and line glow.',
         from: svelte('ListBar', 'StairsMark', 'EaselMark'),
       },
-      { name: 'Shake', when: 'Random settings for one step, on a row over the settings it changes.', from: svelte('ShakeRow') },
-      { name: 'Mask switch', when: 'A mask used or not, on a step, a group or one part of the mask.', from: svelte('MaskToggle', 'AddMaskKey') },
-      { name: 'Channel lights', when: 'On the key that picks a color channel: lit where something is set.', from: svelte('ChannelLed') },
+      { name: 'Shake', editor: true, when: 'glitchRx only: random settings for one step, on a row over the settings it changes.', from: svelte('ShakeRow') },
+      { name: 'Mask switch', editor: true, when: 'A mask used or not, on a step, a group or one part of the mask.', from: svelte('MaskToggle', 'AddMaskKey') },
+      { name: 'Channel lights', editor: true, when: 'On the key that picks a color channel: lit where something is set.', from: svelte('ChannelLed') },
     ],
   },
 ];
