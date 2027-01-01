@@ -19,6 +19,12 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/MaskList.svelte` | Masks: every mask the photo has, a card over the steps that the app's mask key shows and hides. Takes the same `host`. |
 | `rx-ui/mask`, `rx-ui/shapes` | A mask's types, its list's rules, and the geometry of its handles. |
 | `rx-ui/maskdraw`, `rx-ui/maskview` | A mask drawn in the browser with the engine's own math, and kept part by part so a stroke redraws only what it touches. |
+| `rx-ui/NoticeDock.svelte`, `rx-ui/NoticeCard.svelte` | Messages on a card at the foot of the window, above the app's bars and never on them: news that goes by itself, something to know that waits for OK, a failure, a wait with how far along it is. One dock in the app. |
+| `rx-ui/AskWindow.svelte` | A question: its title, a sentence, keys at the foot. It stays, and says why, when what was asked for fails. |
+| `rx-ui/Problem.svelte`, `rx-ui/Empty.svelte` | A red line with its icon, by the key or the field it is about; a whole page with nothing on it, and the key that helps. |
+| `rx-ui/CategoryPage.svelte`, `rx-ui/CategoryCard.svelte`, `rx-ui/CategoryPart.svelte` | A page of settings in categories: the way to jump between them, a card for each with its icon and heading, and its parts. The cards stand alone in a shorter window. |
+| `rx-ui/SwitchKey.svelte` | On or off. |
+| `rx-ui/ExportSize.svelte`, `rx-ui/exportsize` | How large an export is made: whole, for a screen, for a print, or pixels, percent or a print size of your own. |
 | `rx-ui/SliderRow.svelte`, `rx-ui/InfoKey.svelte`, `rx-ui/RangeInput.svelte` | A setting on one line: its name, slider and value, with its explanation behind a tiny (i). The slider alone. |
 | `rx-ui/ListBar.svelte` | The list's title bar: its name, the keys that fold and edit it, and what is smushed. |
 | `rx-ui/dragrows`, `rx-ui/dragorder` | Dragging the edited list's rows: to another place, onto a step to group the two, into a group and out of it; and the rules for where a row goes. |
@@ -40,6 +46,17 @@ a time as both apps need one. GPL-3.0-or-later.
 | `rx-ui/hoverscroll` | A sideways row that a mouse moves by resting near its end, or by its wheel. |
 | `rx-ui/words` | What the app calls a step (`{ one: 'jam', many: 'jams' }`), for the components' words. |
 | `rx-ui/tiles` | Map tiles for a zoomed picture: which sharp pieces to ask for next, nearest the view first, in the background. |
+
+## The style gallery
+
+`just gallery` serves every approved piece, live, on port 5190: its name and when to
+use it, in light and dark, as wide as a phone and as a desktop. It wears the colors,
+fonts and classes of the app beside this folder (`../photoraxia`; another with
+`APP=../glitcharaxia just gallery`), which needs its packages installed. It is for
+working here, and is in no app.
+
+A new component goes in `gallery/catalog.ts` with a demo in `gallery/demos/`, or in
+that file's list of those still to come: a test fails until it is in one.
 
 ## How the apps use it
 
