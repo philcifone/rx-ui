@@ -3,7 +3,7 @@
 What each release of `rx-ui` changed, for the apps that pin it. SemVer:
 before 1.0, a change that breaks an import bumps the middle number.
 
-## Unreleased
+## 0.15.0 (2027-01-01)
 
 - **Settings in categories** (`CategoryPage`, `CategoryCard`, `CategoryPart`): a card for
   each, with its icon and heading, and a way to jump between them: a row of icons on a
@@ -15,7 +15,10 @@ before 1.0, a change that breaks an import bumps the middle number.
   that it fits in, with either side left free, a percentage, or a print size. New and
   optional: `unit`, `in` or `cm`, and `keep`, where the numbers typed are remembered on the
   device. `Choice` has two more members, `box` and `percent`.
+- **Shake and the channel lights center themselves** (`ShakeRow`, `ChannelLed`), without an
+  app's styles.
 - **A style gallery** (`just gallery`), which is in no app: every approved piece, live.
+  `just gallery-build` makes plain files of it.
 
 ## 0.14.0 (2026-12-31)
 
