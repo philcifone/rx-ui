@@ -1,7 +1,7 @@
 <script lang="ts">
   // The settings of a drawn shape, on the canvas or in a Shape step: a rectangle or
   // an ellipse, its fill, and its border.
-  import type { Drawing } from './paper';
+  import { INK, type Drawing } from './paper';
   import SliderRow from './SliderRow.svelte';
   import { SLIDER_STEPS } from './slider';
   import Swatches from './Swatches.svelte';
@@ -32,7 +32,7 @@
   function setFill(to: Fill) {
     const color = to === 'none' ? undefined : (shape.fill ?? '#d79921');
     // With neither, there would be nothing to see.
-    const line = to === 'none' && !shape.line ? { line: 0.004, line_color: shape.line_color ?? '#161616' } : {};
+    const line = to === 'none' && !shape.line ? { line: 0.004, line_color: shape.line_color ?? INK } : {};
     change({ fill: color, fill_to: to === 'gradient' ? (shape.fill_to ?? '#b23a2e') : undefined, turn: to === 'gradient' ? shape.turn : undefined, ...line });
   }
 
@@ -82,7 +82,7 @@
     rest={!shape.line}
     at={(p) => lineText(lineAt(p))}
     {disabled}
-    oninput={(p) => change(lineAt(p) ? { line: lineAt(p), line_color: shape.line_color ?? '#161616' } : { line: undefined, line_color: undefined }, false)}
+    oninput={(p) => change(lineAt(p) ? { line: lineAt(p), line_color: shape.line_color ?? INK } : { line: undefined, line_color: undefined }, false)}
     onchange={() => change({})}
   />
   {#if shape.line && shape.line_color}<Swatches value={shape.line_color} label="The border's color" onpick={(line_color, done) => change({ line_color }, done)} />{/if}

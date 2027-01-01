@@ -52,8 +52,11 @@ export interface Rect extends Size {
 
 export const DPI = 300;
 export const MAX_BORDER = 3;
-/** Colors offered first: paper, ink and the family's own. */
-export const COLORS = ['#ffffff', '#f2ead6', '#161616', '#b23a2e', '#d79921', '#4f6b4a', '#3f6f8f'];
+/** What new words and lines are drawn in. */
+export const INK = '#1d2021';
+/** Colors offered first: paper's white, then Gruvbox's cream, ink, red, yellow, green
+ *  and blue. The same in light and dark: a picture's colors do not follow the app's. */
+export const COLORS = ['#ffffff', '#fbf1c7', INK, '#cc241d', '#d79921', '#98971a', '#458588'];
 
 export const noPaper = (): Paper => ({ border: [0, 0, 0, 0], color: '#ffffff', dpi: DPI, item: [{ kind: 'photo' }] });
 

@@ -23,7 +23,7 @@
   import { changed, copied, hangs, isInside, itemKey, overPhoto, put, runName, runsOf, stepKey, thingAt, type Layers, type Spot, type Thing, type View } from './layers';
   import { newText } from './letters';
   import { ifLost } from './letgo';
-  import { itemName, paperShares, type Item, type Size } from './paper';
+  import { INK, itemName, paperShares, type Item, type Size } from './paper';
   import { toTop } from './scroll';
   import ShapeCard from './ShapeCard.svelte';
   import Swatches from './Swatches.svelte';
@@ -84,7 +84,7 @@
 
   function addText() {
     arm = null;
-    const it: Thing = { kind: 'text', color: '#161616', ...newText('Text', photo.w, photo.h, paperShares(paper.border, photo)) };
+    const it: Thing = { kind: 'text', color: INK, ...newText('Text', photo.w, photo.h, paperShares(paper.border, photo)) };
     onlayers({ ...layers, paper: { ...paper, item: [...items, it] } }, true);
     open = itemKey(items.length);
   }
