@@ -11,5 +11,6 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "gallery/**/*.ts", "gallery/**/*.svelte"],
+  "exclude": ["gallery/vite.config.ts"]
 }

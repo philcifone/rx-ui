@@ -7,3 +7,6 @@
 
 # The fixture writer (scripts/fixtures)
 /scripts/fixtures/target/
+
+# The built gallery (`just gallery-build`)
+/gallery/dist/
