@@ -62,7 +62,7 @@
     <div class="keys">
       <button class="button" onclick={cancel} disabled={!!busy}>Cancel</button>
       {#each keys as k (k.name)}
-        <button class={['button', k.kind, { busy: busy === k.name }]} onclick={() => press(k)} disabled={!!busy}>
+        <button class={['button', { primary: k.kind === 'primary', danger: k.kind === 'danger', busy: busy === k.name }]} onclick={() => press(k)} disabled={!!busy}>
           {#if busy === k.name}<i class="run"></i>{/if}{k.name}
         </button>
       {/each}
