@@ -6,8 +6,8 @@ export interface Edges {
   bottom: number;
 }
 
-/** Touching, give or take a shadow or a rounded pixel. */
-const NEAR = 6;
+/** One bar on another, or floating just over it. */
+const NEAR = 16;
 /** A drawer pulled up this far is the page, not a bar: what floats goes over it. */
 const TALL = 0.4;
 
