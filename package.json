@@ -11,6 +11,9 @@
   "exports": {
     "./depth.css": "./src/depth.css",
     "./tiles": "./src/tiles.ts",
+    "./CategoryCard.svelte": "./src/CategoryCard.svelte",
+    "./CategoryPage.svelte": "./src/CategoryPage.svelte",
+    "./CategoryPart.svelte": "./src/CategoryPart.svelte",
     "./ChannelLed.svelte": "./src/ChannelLed.svelte",
     "./CanvasSize.svelte": "./src/CanvasSize.svelte",
     "./CanvasStage.svelte": "./src/CanvasStage.svelte",
