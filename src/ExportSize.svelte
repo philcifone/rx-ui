@@ -139,6 +139,10 @@
     min-height: 40px;
   }
 
+  .line + .line {
+    margin-top: 6px;
+  }
+
   .grow {
     flex: 1;
   }
