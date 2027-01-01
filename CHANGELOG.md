@@ -6,7 +6,7 @@ before 1.0, a change that breaks an import bumps the middle number.
 ## 0.15.1 (2027-01-01)
 
 - **The colors to tap are Gruvbox's own** (`COLORS`), as the apps' theme: cream `#fbf1c7`, ink
-  `#282828`, red `#cc241d`, green `#98971a` and blue `#458588`. White and the yellow stay.
+  `#1d2021`, red `#cc241d`, green `#98971a` and blue `#458588`. White and the yellow stay.
   What is colored already keeps its color.
 - **`INK`** (`rx-ui/paper`): what new words and lines are drawn in, for an app that makes its
   own.
